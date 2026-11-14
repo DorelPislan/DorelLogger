@@ -1,6 +1,20 @@
 // LoggerTests.cpp : This file contains the 'main' function. Program execution
 // begins and ends there.
 //
+
+// Memory leak tracking:
+//  - MSVC Debug builds: CRT debug heap, enabled in EnableLeakTracking(). Leaks are dumped
+//    to the Output window and stderr at process exit.
+//  - Linux: build with -fsanitize=address -fno-omit-frame-pointer -g (LeakSanitizer reports
+//    at exit), or run under: valgrind --leak-check=full ./LoggerTests
+//  - macOS: run under: leaks --atExit -- ./LoggerTests  (MallocStackLogging=1 for stacks)
+// _CRTDBG_MAP_ALLOC must be defined before any header includes <stdlib.h>.
+#if defined(_MSC_VER) && defined(_DEBUG)
+#define _CRTDBG_MAP_ALLOC
+#include <stdlib.h>
+#include <crtdbg.h>
+#endif
+
 #include "../format/Format.h"
 #include "../formatters/StdTypes.h"
 #include "../formatters/WindowsSpecific.h"
@@ -395,15 +409,23 @@ void TestValueWrapperClass()
   assert(str2 == L"Error2=ERROR_ACCESS_DENIED");
 }
 
-int main()
+void EnableLeakTracking()
 {
-#ifdef _DEBUG
+#if defined(_MSC_VER) && defined(_DEBUG)
+  // Leaks are dumped at process exit, after static/singleton destructors have run,
+  // so the logger singleton is not reported as a false positive.
   _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
   _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG | _CRTDBG_MODE_FILE);
   _CrtSetReportFile(_CRT_WARN, _CRTDBG_FILE_STDERR);
 
   //_CrtSetBreakAlloc(963);  // uncomment to break on a specific leak's allocation number
 #endif
+  // Linux / macOS: nothing to do in code; see the comment at the top of this file.
+}
+
+int main()
+{
+  EnableLeakTracking();
 
   std::cout << "Hello World!\n";
 
