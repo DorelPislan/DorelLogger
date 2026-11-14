@@ -19,19 +19,22 @@ GlobalVariables::GlobalVariables()
 
 GlobalVariables::ThreadData & GlobalVariables::GetOrCreateThreadData() const
 {
-  const auto tid = std::this_thread::get_id();
+  const auto tid = Os::GetCurrentThreadId();
   {
     // fast path: the entry exists already, readers don't block each other
     std::shared_lock lock(mThreadsLock);
-    if (auto it = mThreads.find(tid); it != mThreads.end())
+
+    auto it = mThreads.find(tid);
+    if (it != mThreads.end())
       return it->second;
   }
 
   // first access from this thread
   std::unique_lock lock(mThreadsLock);
+
   auto [it, inserted] = mThreads.try_emplace(tid);
   if (inserted)
-    it->second.mFlatId = std::to_wstring(Os::GetCurrentThreadId());
+    it->second.mFlatId = std::to_wstring(tid);
 
   return it->second;
 }
@@ -79,7 +82,8 @@ void GlobalVariables::SetCustomVarValue(std::wstring aValue)
 void GlobalVariables::ClearCurrentThreadData()
 {
   std::unique_lock lock(mThreadsLock);
-  mThreads.erase(std::this_thread::get_id());
+
+  mThreads.erase(Os::GetCurrentThreadId());
 }
 
 };  // namespace DorelLogger

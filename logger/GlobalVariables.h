@@ -3,7 +3,6 @@
 
 #include <shared_mutex>
 #include <string>
-#include <thread>
 #include <unordered_map>
 
 namespace DorelLogger
@@ -58,7 +57,7 @@ private:
   std::wstring mCustomVarValue;
 
   mutable std::shared_mutex                                mThreadsLock;
-  mutable std::unordered_map<std::thread::id, ThreadData> mThreads;
+  mutable std::unordered_map<uint32_t, ThreadData> mThreads;
 };
 
 };  // namespace DorelLogger
