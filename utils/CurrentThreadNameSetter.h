@@ -2,10 +2,9 @@
 #define _DOREL_LOGGER_CURRENT_THREAD_NAME_SETTER_H_
 
 #include <cassert>
-#include <cstdint>
+#include <thread>
 //
 #include "../logger/Logger.h"
-#include "../platform/Os.h"
 
 namespace DorelLogger
 {
@@ -27,7 +26,7 @@ public:
   // class c-tor
   [[nodiscard]] CurrentThreadNameSetter(Logger & aLogger, std::wstring aName)
     : mLogger(aLogger)
-    , mOwnerThreadId(Os::GetCurrentThreadId())
+    , mOwnerThreadId(std::this_thread::get_id())
   {
     mLogger.SetCurrentThreadName(std::move(aName));
   }
@@ -35,7 +34,7 @@ public:
   // class d-tor
   ~CurrentThreadNameSetter()
   {
-    assert(mOwnerThreadId == Os::GetCurrentThreadId() &&
+    assert(mOwnerThreadId == std::this_thread::get_id() &&
            "CurrentThreadNameSetter destroyed on a different thread");
 
     mLogger.ClearCurrentThreadData();
@@ -50,7 +49,7 @@ private:
   Logger & mLogger;
 
   // id of the thread that created this object; used to detect destruction on another thread
-  uint32_t mOwnerThreadId;
+  std::thread::id mOwnerThreadId;
 
 };  // class CurrentThreadNameSetter
 
