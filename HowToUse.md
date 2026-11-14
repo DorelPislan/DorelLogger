@@ -53,7 +53,7 @@ LOG_WARNING(L"Disk usage is at " << percentage << L"%");
 ```cpp
 LOG_INFO_FMT(L"User {} logged in from {}", userName, ipAddress);
 LOG_WARNING_FMT(L"Disk usage is at {}%", percentage);
-LOG_ERROR_FMT(L"Operation failed with error={:A}", ErrorCode(hr));
+LOG_ERROR_FMT(L"Operation failed with error={:A}", ErrorCode::FromHresult(hr));
 ```
 
 ## Sinks
@@ -141,10 +141,10 @@ LOG_INFO_FMT(L"Operation result: {:F}", Status::Ok);     // "Status::Ok"
 The `ErrorCode` wrapper provides rich formatting for Win32 error codes and HRESULTs:
 
 ```cpp
-LOG_ERROR_FMT(L"Error: {:x}", ErrorCode(hr));   // lowercase hex
-LOG_ERROR_FMT(L"Error: {:X}", ErrorCode(hr));   // uppercase hex
-LOG_ERROR_FMT(L"Error: {:D}", ErrorCode(hr));   // text description
-LOG_ERROR_FMT(L"Error: {:A}", ErrorCode(hr));   // hex + text description
+LOG_ERROR_FMT(L"Error: {:x}", ErrorCode::FromHresult(hr));   // lowercase hex
+LOG_ERROR_FMT(L"Error: {:X}", ErrorCode::FromHresult(hr));   // uppercase hex
+LOG_ERROR_FMT(L"Error: {:D}", ErrorCode::FromHresult(hr));   // text description
+LOG_ERROR_FMT(L"Error: {:A}", ErrorCode::FromHresult(hr));   // hex + text description
 ```
 
 `LOG_ERROR` and `LOG_ERROR_FMT` macros automatically capture `::GetLastError()` into a `lastError` variable that you can include in your message.

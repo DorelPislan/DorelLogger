@@ -3,39 +3,34 @@
 namespace DorelLogger
 {
 
-ErrorCode::ErrorCode(DWORD aCode)
-  : mCode(aCode)
-{
-}
-
-ErrorCode::ErrorCode(HRESULT aCode)
-  : mCode(aCode)
-  , mIsHresult(true)
-{
-}
-
-/*static*/ std::wstring ErrorCode::GetTextForErrorCode(uint32_t aHr)
+/*static*/ std::wstring ErrorCode::GetTextForErrorCode(uint32_t aCode)
 {
   DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
                 FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK;
 
-  LPVOID lpMsgBuf;
-  int    ret =
-    ::FormatMessage(flags, nullptr, aHr, 0, reinterpret_cast<LPTSTR>(&lpMsgBuf), 0, nullptr);
+  LPWSTR msgBuf = nullptr;
+  DWORD  len    = ::FormatMessageW(flags, nullptr, aCode, 0, reinterpret_cast<LPWSTR>(&msgBuf),
+                                   0, nullptr);
 
-  if (ret == 0)
+  if (len == 0)
   {
+    if (msgBuf != nullptr)
+      ::LocalFree(msgBuf);
     return L"<ERROR>";
   }
 
-  if (lpMsgBuf == nullptr)
+  if (msgBuf == nullptr)
   {
     return L"<UNKNOWN>";
   }
 
-  std::wstring res(reinterpret_cast<LPCTSTR>(lpMsgBuf));
+  std::wstring res(msgBuf, len);
 
-  ::LocalFree(lpMsgBuf);
+  ::LocalFree(msgBuf);
+
+  // FORMAT_MESSAGE_MAX_WIDTH_MASK turns the trailing line break into spaces
+  auto lastNonSpace = res.find_last_not_of(L" \t\r\n");
+  res.erase(lastNonSpace == std::wstring::npos ? 0 : lastNonSpace + 1);
 
   return res;
 }
