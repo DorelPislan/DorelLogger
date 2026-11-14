@@ -61,6 +61,8 @@ ISink * Logger::GetSink(const std::wstring & aName)
 
 void Logger::SetProcessName(std::wstring aName)
 {
+  const std::lock_guard<MutexType> lock(mSyncer);
+
   mGlobalVars.SetProcessName(std::move(aName));
 }
 
@@ -72,6 +74,8 @@ void Logger::SetCurrentThreadName(std::wstring aName)
 
 void Logger::SetCustomVarValue(std::wstring aValue)
 {
+  const std::lock_guard<MutexType> lock(mSyncer);
+
   mGlobalVars.SetCustomVarValue(std::move(aValue));
 }
 
