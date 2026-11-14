@@ -17,21 +17,35 @@
 
 #include "../format/Format.h"
 #include "../formatters/StdTypes.h"
+#include "../sinks/StdFileSink.h"
+#ifdef _WIN32
 #include "../formatters/WindowsSpecific.h"
 #include "../sinks/MsiLogSink.h"
-#include "../sinks/StdFileSink.h"
 #include "../sinks/WinApiFileSink.h"
 #include "../sinks/WinRtFileSink.h"
 #include "../sinks/WindowsDebugStreamSink.h"
 #define ENABLE_ATL_CSTRING_FORMATTER
+#endif  // _WIN32
 #include "../core/LoggerMacros.h"
 #include "../core/LoggerProvider.h"
+#ifdef _WIN32
 #include "../formatters/AtlSpecific.h"
+#endif  // _WIN32
 #include "../platform/ErrorCode.h"
 #include "../tests/CustomFormatters.h"
 #include "../utils/CurrentThreadNameSetter.h"
 #include "../utils/GenericUint32Formatter.h"
+#include <array>
+#include <cassert>
+#include <filesystem>
+#include <format>
+#include <iostream>
+#include <memory>
 #include <source_location>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace DorelLogger;
 
@@ -88,6 +102,7 @@ int TestFormat()
   return 0;
 }
 
+#ifdef _WIN32
 int TestWindowsDebugSink()
 {
   Logger log;
@@ -110,6 +125,7 @@ int TestWindowsDebugSink()
 
   return 0;
 }
+#endif  // _WIN32
 
 int TestStdFileSink()
 {
@@ -130,6 +146,7 @@ int TestStdFileSink()
   return 0;
 }
 
+#ifdef _WIN32
 int TestWinRtFileSink()
 {
   Logger log;
@@ -179,6 +196,7 @@ int TestWinApiFileSink()
 
   return 0;
 }
+#endif  // _WIN32
 
 int TestMessageBuilder()
 {
@@ -291,6 +309,7 @@ int TestMessageBuilder()
 
   auto qs = std::format("To {0} or not to {0}, that is {1}.\n", a, b);
 
+#ifdef _WIN32
   GUID guid = { 0x008ca0b1, 0x55b4, 0x4c56, { 0xbf, 0xd2, 0x94, 0x9e, 0x8c, 0x85, 0x6d, 0x75 } };
 
   auto flatGuid = std::format(L"{:x}", guid);
@@ -319,6 +338,7 @@ int TestMessageBuilder()
 
   msg << ErrorCode::FromHresult(hr);
   msg << ' ';
+#endif  // _WIN32
 
   return 0;
 }
@@ -347,16 +367,20 @@ DL_DEFINE_VALUES_STRINGS_ARRAY(kAnotherTestEnumValsByMacro,
                                DL_VAL_STR(AnotherTestEnum::AnotherValue3));
 DL_DEFINE_FORMATTER_SPECIALIZATION_FOR_TYPE(AnotherTestEnum, kAnotherTestEnumValsByMacro);
 
+#ifdef _WIN32
 DL_DEFINE_VALUES_STRINGS_ARRAY(kValsFromDefines,
                                DL_VAL_STR(ERROR_SUCCESS),
                                DL_VAL_STR(ERROR_ACCESS_DENIED));
+#endif  // _WIN32
 
 void TestEnumFormatter()
 {
+#ifdef _WIN32
   std::wstring str =
     LoggingUtilities::GetFlagNameOr(ERROR_FILE_NOT_FOUND, kValsFromDefines, L"Flag not found");
 
   assert(str == L"Flag not found");
+#endif  // _WIN32
 
   TestEnum val1 = TestEnum::Value1;
   TestEnum val2 = TestEnum::Value2;
@@ -388,6 +412,7 @@ void TestEnumFormatter()
          L"Value3_FromLiteral=AnotherTestEnum::AnotherValue3");
 }
 
+#ifdef _WIN32
 DL_DEFINE_VALUES_STRINGS_ARRAY(kWinErroCodesStrings,
                                DL_VAL_STR(ERROR_SUCCESS),
                                DL_VAL_STR(ERROR_ACCESS_DENIED),
@@ -408,6 +433,7 @@ void TestValueWrapperClass()
   auto str2 = std::format(L"Error2={}", err2);
   assert(str2 == L"Error2=ERROR_ACCESS_DENIED");
 }
+#endif  // _WIN32
 
 void EnableLeakTracking()
 {
@@ -436,6 +462,7 @@ int main()
     auto & logger = GET_LOGGER();
     logger;
 
+#ifdef _WIN32
     auto wdsSink = std::make_unique<WindowsDebugStreamSink>();
     wdsSink->SetMessageFormat(
       L"Year is:{Year} Month is:{MonthNo}({MonthName}) Day is:{DayNo}({DayName}), Hour "
@@ -446,6 +473,7 @@ int main()
       L"ShortFilePath=\"{20FilePathShort}\" -> Fcn={FuncName+10:()}():{4LineNo} -> Msg is={Msg}");
 
     logger.AddSink(std::move(wdsSink));
+#endif  // _WIN32
 
     logger.SetMinLogLevel(MessageType::All);
   }
@@ -468,25 +496,33 @@ int main()
 
   LOG_ERROR_FMT(L"The value of last Error is={:A}", lastError);
 
+#ifdef _WIN32
   CStringW wideStr(L"Wide Str");
   CStringA narrowStr(L"Narrow String");
 
   auto strCombination = std::format(L"Wide='{}' and Narrow='{}'", wideStr, narrowStr);
   assert(strCombination == L"Wide='Wide Str' and Narrow='Narrow String'");
+#endif  // _WIN32
 
   auto                  processPath = Os::GetCurrentProcessPath();
   std::filesystem::path procPath    = processPath;
   auto                  procName    = procPath.filename().wstring();
+#ifdef _WIN32
   assert(procName == L"LoggerTests.exe");
+#else
+  assert(procName == L"LoggerTests");
+#endif
 
   TestFormat();
-  TestWindowsDebugSink();
   TestStdFileSink();
-  TestWinRtFileSink();
-  TestWinApiFileSink();
   TestMessageBuilder();
   TestEnumFormatter();
+#ifdef _WIN32
+  TestWindowsDebugSink();
+  TestWinRtFileSink();
+  TestWinApiFileSink();
   TestValueWrapperClass();
+#endif  // _WIN32
   // TestResolver();
   // TestLogger();
 }

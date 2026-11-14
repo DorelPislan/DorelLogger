@@ -2,7 +2,9 @@
 #ifndef _CUSTOM_FORMATTERS_H_
 #define _CUSTOM_FORMATTERS_H_
 
+#ifdef _WIN32
 #include <combaseapi.h>
+#endif  // _WIN32
 #include <filesystem>
 #include <format>
 #include <fstream>
