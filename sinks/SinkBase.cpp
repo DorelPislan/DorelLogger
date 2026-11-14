@@ -60,14 +60,20 @@ const Format & SinkBase::GetMessageFormat() const
 
 std::wstring SinkBase::ComputeFullMessage(FormatResolver & aResolver)
 {
-  if (!SinkBase::ShouldLog(aResolver.GetMessageType()))
+  // system messages (prolog/epilog/statistics) bypass the level filter, unless the sink is off
+  const bool isSystemMsg = aResolver.IsSystemMessage();
+  const bool shouldLog   = isSystemMsg ? mMinLogLevel != MessageType::NoLogging
+                                       : SinkBase::ShouldLog(aResolver.GetMessageType());
+  if (!shouldLog)
     return {};
 
   auto formatFromResolver = aResolver.GetFormat();
   auto formatToUse        = formatFromResolver ? *formatFromResolver : SinkBase::GetMessageFormat();
   std::wstring fullMsg    = aResolver.Resolve(formatToUse);
 
-  SinkBase::CollectStatistics(aResolver, fullMsg);
+  // statistics describe the user's messages only
+  if (!isSystemMsg)
+    SinkBase::CollectStatistics(aResolver, fullMsg);
 
   return fullMsg;
 }
