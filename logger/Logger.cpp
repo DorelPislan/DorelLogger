@@ -68,8 +68,13 @@ void Logger::SetProcessName(std::wstring aName)
 
 void Logger::SetCurrentThreadName(std::wstring aName)
 {
-  // no need of synchronization because this is thread specific variable
+  // no need of synchronization here, GlobalVariables synchronizes access to thread specific data
   mGlobalVars.SetCurrentThreadName(std::move(aName));
+}
+
+void Logger::ClearCurrentThreadData()
+{
+  mGlobalVars.ClearCurrentThreadData();
 }
 
 void Logger::SetCustomVarValue(std::wstring aValue)

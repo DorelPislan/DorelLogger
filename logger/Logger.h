@@ -35,6 +35,10 @@ public:
   void SetCurrentThreadName(std::wstring aName);
   void SetCustomVarValue(std::wstring aValue);
 
+  // Releases the per-thread data (thread name/id) kept for the calling thread.
+  // Should be called by threads that log, before they exit.
+  void ClearCurrentThreadData();
+
   void SetMinLogLevel(MessageType aMinLogLevel);
   bool ShouldLog(MessageType aMsgType) const;
 

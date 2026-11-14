@@ -1,14 +1,12 @@
 #include "GlobalVariables.h"
 //
 #include <filesystem>
+#include <mutex>
 //
 #include "../platform/Os.h"
 
 namespace DorelLogger
 {
-
-/*static*/ thread_local std::wstring GlobalVariables::sCrtThreadName;
-/*static*/ thread_local std::wstring GlobalVariables::sFlatCrtThreadId;
 
 GlobalVariables::GlobalVariables()
 {
@@ -17,6 +15,25 @@ GlobalVariables::GlobalVariables()
 
   std::filesystem::path procPath = Os::GetCurrentProcessPath();
   mProcessName                   = procPath.filename().wstring();
+}
+
+GlobalVariables::ThreadData & GlobalVariables::GetOrCreateThreadData() const
+{
+  const auto tid = std::this_thread::get_id();
+  {
+    // fast path: the entry exists already, readers don't block each other
+    std::shared_lock lock(mThreadsLock);
+    if (auto it = mThreads.find(tid); it != mThreads.end())
+      return it->second;
+  }
+
+  // first access from this thread
+  std::unique_lock lock(mThreadsLock);
+  auto [it, inserted] = mThreads.try_emplace(tid);
+  if (inserted)
+    it->second.mFlatId = std::to_wstring(Os::GetCurrentThreadId());
+
+  return it->second;
 }
 
 const std::wstring & GlobalVariables::GetCurrentProcessId() const
@@ -31,15 +48,12 @@ const std::wstring & GlobalVariables::GetCurrentProcessName() const
 
 const std::wstring & GlobalVariables::GetCurrentThreadName() const
 {
-  return sCrtThreadName;
+  return GetOrCreateThreadData().mName;
 }
 
 const std::wstring & GlobalVariables::GetCurrentThreadId() const
 {
-  if (sFlatCrtThreadId.empty())
-    sFlatCrtThreadId = std::to_wstring(Os::GetCurrentThreadId());
-
-  return sFlatCrtThreadId;
+  return GetOrCreateThreadData().mFlatId;
 }
 
 const std::wstring & GlobalVariables::GetCustomVarValue() const
@@ -54,11 +68,18 @@ void GlobalVariables::SetProcessName(std::wstring aName)
 
 void GlobalVariables::SetCurrentThreadName(std::wstring aName)
 {
-  sCrtThreadName = std::move(aName);
+  GetOrCreateThreadData().mName = std::move(aName);
 }
 
 void GlobalVariables::SetCustomVarValue(std::wstring aValue)
 {
   mCustomVarValue = std::move(aValue);
 }
+
+void GlobalVariables::ClearCurrentThreadData()
+{
+  std::unique_lock lock(mThreadsLock);
+  mThreads.erase(std::this_thread::get_id());
+}
+
 };  // namespace DorelLogger
