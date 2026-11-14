@@ -71,25 +71,9 @@ private:
 
   const wchar_t * GetMessageTypeString();
 
-  const DateAndTime & GetCurrentTime() const
-  {
-    if (!mCachedTime)
-    {
-      mCachedTime = Os::GetCurrentDateAndTime();
-    }
+  const DateAndTime & GetCurrentTime() const;
 
-    return *mCachedTime;
-  }
-
-  const GlobalVariables::ThreadInfo & GetThreadInfo() const
-  {
-    if (!mCachedThreadInfo)
-    {
-      mCachedThreadInfo = &mGlobalVars.GetCurrentThreadInfo();
-    }
-
-    return *mCachedThreadInfo;
-  }
+  const GlobalVariables::ThreadInfo & GetThreadInfo() const;
 
   static std::wstring ToWideString(std::string_view aNarrowString);
 };

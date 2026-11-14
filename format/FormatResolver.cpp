@@ -301,6 +301,25 @@ const wchar_t * FormatResolver::GetMessageTypeString()
   }
 }
 
+const DateAndTime & FormatResolver::GetCurrentTime() const
+{
+  if (!mCachedTime)
+  {
+    mCachedTime = Os::GetCurrentDateAndTime();
+  }
+
+  return *mCachedTime;
+}
+
+const GlobalVariables::ThreadInfo & FormatResolver::GetThreadInfo() const
+{
+  if (!mCachedThreadInfo)
+  {
+    mCachedThreadInfo = &mGlobalVars.GetCurrentThreadInfo();
+  }
+
+  return *mCachedThreadInfo;
+}
 /*static*/ std::wstring FormatResolver::ToWideString(std::string_view aNarrowString)
 {
   return std::wstring(aNarrowString.begin(), aNarrowString.end());
