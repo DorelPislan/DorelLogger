@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <utility>
 
+#include "../utils/FormatSpecError.h"
+
 /////////////////////////////////////////////////////////////////////
 // std::filesystem::path ////////////////////////////////////////////
 template <>
@@ -18,7 +20,8 @@ struct std::formatter<std::filesystem::path, wchar_t>
       return it;
 
     if ((it != aParseContext.end()) && (*it != '}'))
-      throw std::format_error("Invalid format args for std::filesystem::path");
+      return DorelLogger::RejectFormatSpec(it, aParseContext.end(),
+                                           "Invalid format args for std::filesystem::path");
 
     return it;
   }
@@ -51,7 +54,8 @@ struct std::formatter<std::pair<FirstType, SecondType>, wchar_t>
 
     if ((it != aContext.end()) && (*it != '}'))
     {
-      throw std::format_error("Invalid format args for std::pair<>.");
+      return DorelLogger::RejectFormatSpec(it, aContext.end(),
+                                           "Invalid format args for std::pair<>.");
     }
 
     return it;
@@ -90,7 +94,8 @@ struct std::formatter<std::vector<ElemType>, wchar_t>
 
     if ((it != aParseContext.end()) && (*it != '}'))
     {
-      throw std::format_error("Invalid format specification for vector");
+      return DorelLogger::RejectFormatSpec(it, aParseContext.end(),
+                                           "Invalid format specification for vector");
     }
     return it;
   }

@@ -6,6 +6,8 @@
 #include <array>
 #include <format>
 
+#include "../utils/FormatSpecError.h"
+
 template <>
 struct std::formatter<IID, wchar_t>
 {
@@ -31,7 +33,7 @@ struct std::formatter<IID, wchar_t>
     }
     if ((it != aContext.end()) && (*it != '}'))
     {
-      throw std::format_error("Invalid format args for GUID.");
+      return DorelLogger::RejectFormatSpec(it, aContext.end(), "Invalid format args for GUID.");
     }
 
     return it;

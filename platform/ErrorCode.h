@@ -7,6 +7,8 @@
 #include <string>
 #include <type_traits>
 
+#include "../utils/FormatSpecError.h"
+
 #ifdef _WIN32
 #include <Windows.h>
 #endif  // _WIN32
@@ -60,21 +62,6 @@ struct ErrorCode
   static std::wstring GetTextForErrorCode(uint32_t aCode);
 };
 
-namespace Detail
-{
-/**
- * Reports an invalid format spec without using exceptions.
- * Intentionally NOT constexpr: when it is reached while std::format checks the
- * format string at compile time, the format string stops being a constant
- * expression and compilation fails, with this function in the error trace.
- * When reached at runtime (std::vformat with a runtime string) it does nothing
- * and the caller falls back to the default formatting.
- */
-inline void InvalidErrorCodeFormatSpec(const char * /*aReason*/) noexcept
-{
-}
-}  // namespace Detail
-
 };  // namespace DorelLogger
 
 template <>
@@ -109,13 +96,10 @@ struct std::formatter<DorelLogger::ErrorCode, wchar_t>
     // fall back to decimal and skip the rest of the spec. No exceptions are used.
     auto invalid = [&](const char * aReason)
     {
-      DorelLogger::Detail::InvalidErrorCodeFormatSpec(aReason);
       mStyle      = Style::Decimal;
       mZeroPrefix = false;
       mUpperCase  = false;
-      while (it != end && *it != L'}')
-        ++it;
-      return it;
+      return DorelLogger::RejectFormatSpec(it, end, aReason);
     };
 
     if (it == end || *it == L'}')

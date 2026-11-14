@@ -1,6 +1,7 @@
 #ifndef _DOREL_LOGGER_GENERIC_UINT32_FORMATTER_H_
 #define _DOREL_LOGGER_GENERIC_UINT32_FORMATTER_H_
 
+#include "FormatSpecError.h"
 #include "LoggingUtilities.h"
 #include <format>
 
@@ -42,7 +43,8 @@ struct GenericUint32Formatter : public std::formatter<uint32_t, wchar_t>
 
       if ((it != aParseContext.end()) && (*it != '}'))
       {
-        throw std::format_error("Invalid format args for EnumType");
+        return DorelLogger::RejectFormatSpec(it, aParseContext.end(),
+                                             "Invalid format args for EnumType");
       }
     }
 

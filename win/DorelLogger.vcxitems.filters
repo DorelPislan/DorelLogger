@@ -82,6 +82,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)..\utils\GenericUint32Formatter.h">
       <Filter>utils</Filter>
     </ClInclude>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\utils\FormatSpecError.h">
+      <Filter>utils</Filter>
+    </ClInclude>
     <ClInclude Include="$(MSBuildThisFileDirectory)..\logger\GlobalVariables.h">
       <Filter>logger</Filter>
     </ClInclude>

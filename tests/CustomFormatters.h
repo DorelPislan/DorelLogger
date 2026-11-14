@@ -11,6 +11,8 @@
 #include <string>
 #include <string_view>
 
+#include "../utils/FormatSpecError.h"
+
 // sample from https://en.cppreference.com/w/cpp/utility/format/formatter
 struct QuotableString : std::string_view
 {
@@ -33,7 +35,8 @@ struct std::formatter<QuotableString, char>
       ++it;
     }
     if ((it != aParseContext.end()) && (*it != '}'))
-      throw std::format_error("Invalid format args for QuotableString.");
+      return DorelLogger::RejectFormatSpec(it, aParseContext.end(),
+                                           "Invalid format args for QuotableString.");
 
     return it;
   }
