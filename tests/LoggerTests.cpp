@@ -91,7 +91,7 @@ int TestWindowsDebugSink()
 
   log.LogMessageFmt(MessageType::Info, DL_SRC_POS,
                     L" Mesage passed with format = {} -> {} and HRESULT={:A}", 234, L"text",
-                    ErrorCode(E_APPLICATION_VIEW_EXITING));
+                    ErrorCode::FromHresult(E_APPLICATION_VIEW_EXITING));
   log.LogMessage(MessageType::Info, DL_SRC_POS, L"Raw message!");
 
   return 0;
@@ -288,12 +288,12 @@ int TestMessageBuilder()
 
   auto flatHr = std::format(L"{:X}", hr);
 
-  auto flatCustomHr1 = std::format(L"{:x}", ErrorCode(hr));
-  auto flatCustomHr2 = std::format(L"{:X}", ErrorCode(hr));
-  auto flatCustomHr3 = std::format(L"{:D}", ErrorCode(hr));
-  auto flatCustomHr4 = std::format(L"{:A}", ErrorCode(hr));
+  auto flatCustomHr1 = std::format(L"{:x}", ErrorCode::FromHresult(hr));
+  auto flatCustomHr2 = std::format(L"{:X}", ErrorCode::FromHresult(hr));
+  auto flatCustomHr3 = std::format(L"{:D}", ErrorCode::FromHresult(hr));
+  auto flatCustomHr4 = std::format(L"{:A}", ErrorCode::FromHresult(hr));
 
-  auto flatCustomHrAll = std::format(L"{0:x}={0:X}={0:D}={0:A}", ErrorCode(hr));
+  auto flatCustomHrAll = std::format(L"{0:x}={0:X}={0:D}={0:A}", ErrorCode::FromHresult(hr));
 
   uint32_t errCode = ERROR_BAD_ARGUMENTS;
 
@@ -303,7 +303,7 @@ int TestMessageBuilder()
   msg << hr;
   msg << ' ';
 
-  msg << ErrorCode(hr);
+  msg << ErrorCode::FromHresult(hr);
   msg << ' ';
 
   return 0;
