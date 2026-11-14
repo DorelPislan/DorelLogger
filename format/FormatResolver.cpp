@@ -40,6 +40,16 @@ MessageType FormatResolver::GetMessageType() const
   return mMessageType;
 }
 
+void FormatResolver::SetSystemMessage(bool aIsSystemMessage)
+{
+  mIsSystemMessage = aIsSystemMessage;
+}
+
+bool FormatResolver::IsSystemMessage() const
+{
+  return mIsSystemMessage;
+}
+
 const char * FormatResolver::GetSourceFile() const
 {
   return mSourceFile;

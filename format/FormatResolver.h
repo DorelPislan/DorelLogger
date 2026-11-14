@@ -31,6 +31,11 @@ public:
 
   MessageType GetMessageType() const;
 
+  // System messages (session prolog/epilog, statistics) are written by every sink regardless of
+  //   its min log level, except by sinks set to MessageType::NoLogging.
+  void SetSystemMessage(bool aIsSystemMessage);
+  bool IsSystemMessage() const;
+
   const char * GetSourceFile() const;
   const char * GetSourceFunction() const;
   size_t       GetSourceLine() const;
@@ -56,6 +61,7 @@ private:
   const Format * mFormat{ nullptr };  // when this is set the Sink will use this instead of its own
 
   MessageType       mMessageType;
+  bool              mIsSystemMessage{ false };
   const char *      mSourceFile;
   const char *      mSourceFunction;
   size_t            mSourceLine;
