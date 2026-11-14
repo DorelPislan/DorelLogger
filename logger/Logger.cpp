@@ -117,30 +117,23 @@ void Logger::LogMessage(MessageType       aMessageType,
   if (!ShouldLog(aMessageType))
     return;
 
-  try
+  const std::lock_guard<MutexType> lock(mSyncer);
+
+  ++mMsgsCount;
+
+  // decided under the lock, so no other message can reach the sinks before the prolog
+  if (!mPrologDone)
   {
-    const std::lock_guard<MutexType> lock(mSyncer);
-
-    ++mMsgsCount;
-
-    // decided under the lock, so no other message can reach the sinks before the prolog
-    if (!mPrologDone)
-    {
-      mPrologDone = true;
-      LogMsgWithCustomFormat(mSessionProlog);
-    }
-
-    FormatResolver resolver(mGlobalVars, aMessageType, aSourceFile, aSourceFunction, aSourceLine,
-                            aMessage);
-
-    for (auto & sink : mSinks)
-    {
-      SafeSinkLog(*sink, resolver);
-    }
+    mPrologDone = true;
+    LogMsgWithCustomFormat(mSessionProlog);
   }
-  catch (...)
+
+  FormatResolver resolver(mGlobalVars, aMessageType, aSourceFile, aSourceFunction, aSourceLine,
+                          aMessage);
+
+  for (auto & sink : mSinks)
   {
-    // logging must never throw into the caller (e.g. std::system_error from the mutex)
+    SafeSinkLog(*sink, resolver);
   }
 }
 
@@ -181,20 +174,28 @@ void Logger::LogMsgWithCustomFormat(std::optional<std::wstring> & aMsgFormat)
   if (!aMsgFormat)
     return;
 
-  FormatResolver resolver(mGlobalVars, MessageType::All, nullptr, nullptr, 0, {});
-  // prolog/epilog are not filtered by the sinks' min log level
-  resolver.SetSystemMessage(true);
-
-  Format customFormat;
-  customFormat.Set(*aMsgFormat);
-
-  resolver.SetFormat(&customFormat);
-
-  for (auto & sink : mSinks)
+  try
   {
-    SafeSinkLog(*sink, resolver);
+    FormatResolver resolver(mGlobalVars, MessageType::All, nullptr, nullptr, 0, {});
+
+    // prolog/epilog are not filtered by the sinks' min log level
+    resolver.SetSystemMessage(true);
+
+    Format customFormat;
+    customFormat.Set(*aMsgFormat);
+
+    resolver.SetFormat(&customFormat);
+
+    for (auto & sink : mSinks)
+    {
+      SafeSinkLog(*sink, resolver);
+    }
+    aMsgFormat.reset();
   }
-  aMsgFormat.reset();
+  catch (...)
+  {
+    // logging must never throw into the caller (e.g. std::system_error from the mutex)
+  }
 }
 
 void Logger::DumpStatistics()
