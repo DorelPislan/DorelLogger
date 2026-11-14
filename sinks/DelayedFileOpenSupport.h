@@ -4,9 +4,9 @@
 #define _DOREL_LOGGER_DELAYED_FILE_OPEN_SUPPORT_H_
 
 #include <functional>
-#include <tuple>
 #include <memory>
 #include <optional>
+#include <tuple>
 //
 
 #include "..\utils\Types.h"

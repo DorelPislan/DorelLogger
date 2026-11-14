@@ -330,8 +330,10 @@ const GlobalVariables::ThreadInfo & FormatResolver::GetThreadInfo() const
 
   return *mCachedThreadInfo;
 }
+
 /*static*/ std::wstring FormatResolver::ToWideString(std::string_view aNarrowString)
 {
   return std::wstring(aNarrowString.begin(), aNarrowString.end());
 }
+
 };  // namespace DorelLogger

@@ -13,8 +13,8 @@
 // _CRTDBG_MAP_ALLOC must be defined before any header includes <stdlib.h>.
 #if defined(_MSC_VER) && defined(_DEBUG)
 #define _CRTDBG_MAP_ALLOC
-#include <stdlib.h>
 #include <crtdbg.h>
+#include <stdlib.h>
 #endif
 
 #include "../format/Format.h"
@@ -515,8 +515,11 @@ void TestLoggerBehavior()
     assert(log.AddSink(std::make_unique<MemorySink>(lines)));
 
     // the prolog/epilog must reach a sink even if its min level would filter them
-    assert(log.WithSink(L"MemorySink", [](ISink & aSink)
-                        { aSink.SetMinLogLevel(MessageType::Warning); }));
+    assert(log.WithSink(L"MemorySink",
+                        [](ISink & aSink)
+                        {
+                          aSink.SetMinLogLevel(MessageType::Warning);
+                        }));
     assert(!log.WithSink(L"NoSuchSink", [](ISink &) {}));
 
     log.SetSessionProlog(L"PROLOG");
@@ -536,10 +539,9 @@ void TestLoggerBehavior()
       .join();
   }
 
-  const std::vector<std::wstring> expected = {
-    L"PROLOG", L"error 42", L"[DorelLogger: message formatting failed: boom]", L"from worker",
-    L"EPILOG"
-  };
+  const std::vector<std::wstring> expected = { L"PROLOG", L"error 42",
+                                               L"[DorelLogger: message formatting failed: boom]",
+                                               L"from worker", L"EPILOG" };
   assert(lines == expected);
 }
 

@@ -38,7 +38,7 @@ const wchar_t * GetFlagNameOr(uint32_t                    aFlag,
                           [aFlag](const auto & aPair)
                           {
                            return aPair.first == aFlag;
-                         });
+                          });
   return (it == end) ? aNotFoundText : it->second;
 }
 

@@ -9,8 +9,8 @@ namespace DorelLogger
                 FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK;
 
   LPWSTR msgBuf = nullptr;
-  DWORD  len    = ::FormatMessageW(flags, nullptr, aCode, 0, reinterpret_cast<LPWSTR>(&msgBuf),
-                                   0, nullptr);
+  DWORD  len =
+    ::FormatMessageW(flags, nullptr, aCode, 0, reinterpret_cast<LPWSTR>(&msgBuf), 0, nullptr);
 
   if (len == 0)
   {

@@ -5,7 +5,7 @@
 #include <Windows.h>
 #include <array>
 #include <format>
-
+//
 #include "../utils/FormatSpecError.h"
 
 template <>
