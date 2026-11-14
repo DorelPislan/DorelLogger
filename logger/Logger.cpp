@@ -203,6 +203,7 @@ void Logger::DumpStatistics()
   customFormat.Set(L"{Msg}");
 
   FormatResolver resolver(mGlobalVars, MessageType::Info, nullptr, nullptr, 0, {});
+
   // statistics are not filtered by the sinks' min log level
   resolver.SetSystemMessage(true);
   resolver.SetFormat(&customFormat);
@@ -239,6 +240,7 @@ void Logger::DumpStatistics()
     if (aReason && *aReason)
     {
       msg += L": ";
+
       // what() strings are expected to be ASCII; widen them byte by byte
       for (const char * p = aReason; *p; ++p)
         msg += static_cast<wchar_t>(static_cast<unsigned char>(*p));

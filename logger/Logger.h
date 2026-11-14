@@ -70,7 +70,6 @@ public:
   void SetCustomVarValue(std::wstring aValue);
 
   // Releases the per-thread data (thread name/id) kept for the calling thread.
-  // Optional: the data is released automatically when the thread exits.
   void ClearCurrentThreadData();
 
   void SetMinLogLevel(MessageType aMinLogLevel);

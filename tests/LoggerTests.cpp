@@ -2,6 +2,8 @@
 // begins and ends there.
 //
 
+// #define DL_DONTLOG_SRC_POS
+
 // Memory leak tracking:
 //  - MSVC Debug builds: CRT debug heap, enabled in EnableLeakTracking(). Leaks are dumped
 //    to the Output window and stderr at process exit.
@@ -17,6 +19,7 @@
 
 #include "../format/Format.h"
 #include "../formatters/StdTypes.h"
+#include "../sinks/SinkBase.h"
 #include "../sinks/StdFileSink.h"
 #ifdef _WIN32
 #include "../formatters/WindowsSpecific.h"
@@ -42,8 +45,10 @@
 #include <iostream>
 #include <memory>
 #include <source_location>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -435,6 +440,109 @@ void TestValueWrapperClass()
 }
 #endif  // _WIN32
 
+// Type whose formatter always throws: checks that a formatting error does not escape a log call
+struct ThrowOnFormat
+{
+};
+
+template <>
+struct std::formatter<ThrowOnFormat, wchar_t>
+{
+  template <class ParseContext>
+  constexpr ParseContext::iterator parse(ParseContext & aContext)
+  {
+    return aContext.begin();
+  }
+
+  std::wformat_context::iterator format(const ThrowOnFormat &, std::wformat_context &) const
+  {
+    throw std::runtime_error("boom");
+  }
+};
+
+namespace
+{
+// Sink keeping the messages in memory, so the tests can check what was logged
+class MemorySink : public SinkBase
+{
+public:
+  explicit MemorySink(std::vector<std::wstring> & aOut)
+    : SinkBase(L"MemorySink")
+    , mOut(aOut)
+  {
+    SetMessageFormat(L"{Msg}");
+    CollectStatistics(false);
+  }
+
+  int LogMessage(FormatResolver & aResolver) override
+  {
+    auto msg = ComputeFullMessage(aResolver);
+    if (msg.empty())
+      return 0;
+
+    mOut.push_back(msg);
+    return static_cast<int>(msg.size());
+  }
+
+private:
+  std::vector<std::wstring> & mOut;
+};
+
+// Sink that always fails
+class ThrowingSink : public SinkBase
+{
+public:
+  ThrowingSink()
+    : SinkBase(L"ThrowingSink")
+  {
+    CollectStatistics(false);
+  }
+
+  int LogMessage(FormatResolver &) override { throw std::runtime_error("sink failure"); }
+};
+}  // namespace
+
+void TestLoggerBehavior()
+{
+  std::vector<std::wstring> lines;
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    assert(!log.AddSink(nullptr));
+    // a failing sink must not stop the others nor throw into the caller
+    assert(log.AddSink(std::make_unique<ThrowingSink>()));
+    assert(log.AddSink(std::make_unique<MemorySink>(lines)));
+
+    // the prolog/epilog must reach a sink even if its min level would filter them
+    assert(log.WithSink(L"MemorySink", [](ISink & aSink)
+                        { aSink.SetMinLogLevel(MessageType::Warning); }));
+    assert(!log.WithSink(L"NoSuchSink", [](ISink &) {}));
+
+    log.SetSessionProlog(L"PROLOG");
+    log.SetSessionEpilog(L"EPILOG");
+
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"filtered by the sink");
+    log.LogMessageFmt(MessageType::Error, DL_SRC_POS, L"error {}", 42);
+    log.LogMessageFmt(MessageType::Error, DL_SRC_POS, L"{}", ThrowOnFormat{});
+
+    // per-thread data is created on the worker and released automatically when it exits
+    std::thread(
+      [&log]
+      {
+        log.SetCurrentThreadName(L"Worker");
+        log.LogMessage(MessageType::Error, DL_SRC_POS, L"from worker");
+      })
+      .join();
+  }
+
+  const std::vector<std::wstring> expected = {
+    L"PROLOG", L"error 42", L"[DorelLogger: message formatting failed: boom]", L"from worker",
+    L"EPILOG"
+  };
+  assert(lines == expected);
+}
+
 void EnableLeakTracking()
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
@@ -517,6 +625,7 @@ int main()
   TestStdFileSink();
   TestMessageBuilder();
   TestEnumFormatter();
+  TestLoggerBehavior();
 #ifdef _WIN32
   TestWindowsDebugSink();
   TestWinRtFileSink();
