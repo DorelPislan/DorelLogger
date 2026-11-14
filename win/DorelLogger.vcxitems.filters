@@ -106,6 +106,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)..\platform\DateAndTime.h">
       <Filter>platform</Filter>
     </ClInclude>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\utils\CurrentThreadNameSetter.h">
+      <Filter>utils</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\format\FormatResolver.cpp">

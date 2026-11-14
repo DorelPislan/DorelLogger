@@ -34,6 +34,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)..\sinks\WindowsDebugStreamSink.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\sinks\WinRtFileSink.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\platform\ErrorCode.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\utils\CurrentThreadNameSetter.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\utils\GenericUint32Formatter.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\core\LoggerMacros.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\core\LoggerProvider.h" />
