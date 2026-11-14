@@ -15,6 +15,7 @@
 #include "../formatters/AtlSpecific.h"
 #include "../platform/ErrorCode.h"
 #include "../tests/CustomFormatters.h"
+#include "../utils/CurrentThreadNameSetter.h"
 #include "../utils/GenericUint32Formatter.h"
 #include <source_location>
 
@@ -418,13 +419,16 @@ int main()
       L"Year is:{Year} Month is:{MonthNo}({MonthName}) Day is:{DayNo}({DayName}), Hour "
       L"is:{Hour24}({Hour12}), Minute is {Minute}, Second is {Second}, Milisec={MiliSec} and "
       L"NanoSec={NanoSec}"
-      L"[PID={ProcessId}] [TID={ThreadId}] FullFilePath=\"{20FilePathFull-10}\"  "
+      L"[PID={ProcessId}] [TID={ThreadId}] [TNAME={ThreadName}] "
+      L"FullFilePath=\"{20FilePathFull-10}\"  "
       L"ShortFilePath=\"{20FilePathShort}\" -> Fcn={FuncName+10:()}():{4LineNo} -> Msg is={Msg}");
 
     logger.AddSink(std::move(wdsSink));
 
     logger.SetMinLogLevel(MessageType::All);
   }
+  CurrentThreadNameSetter ctns(GET_LOGGER(), L"MainThread");
+
   LOG_TRACE(L"This is the first TRACE " << L" from Test project");
   LOG_TRACE_FMT(L"This is the second TRACE with param={}", L" param ");
 
