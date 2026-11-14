@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 //
+#include "../logger/GlobalVariables.h"
 #include "../platform/Os.h"
 #include "../sinks/ISink.h"
 #include "FormatTraits.h"
@@ -11,7 +12,6 @@
 namespace DorelLogger
 {
 
-class GlobalVariables;
 class Format;
 
 /**
@@ -50,6 +50,9 @@ private:
 
   mutable std::optional<DateAndTime> mCachedTime;
 
+  // data of the logging thread; looked up once per message, shared by all sinks
+  mutable const GlobalVariables::ThreadInfo * mCachedThreadInfo{ nullptr };
+
   const Format * mFormat{ nullptr };  // when this is set the Sink will use this instead of its own
 
   MessageType       mMessageType;
@@ -76,6 +79,16 @@ private:
     }
 
     return *mCachedTime;
+  }
+
+  const GlobalVariables::ThreadInfo & GetThreadInfo() const
+  {
+    if (!mCachedThreadInfo)
+    {
+      mCachedThreadInfo = &mGlobalVars.GetCurrentThreadInfo();
+    }
+
+    return *mCachedThreadInfo;
   }
 
   static std::wstring ToWideString(std::string_view aNarrowString);

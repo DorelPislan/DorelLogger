@@ -190,13 +190,13 @@ std::wstring FormatResolver::ResolveVar(FormatTraits::VariableId aVarId)
   }
   case FormatTraits::VariableId::ThreadName:
   {
-    auto const & threadName = mGlobalVars.GetCurrentThreadName();
+    const auto & threadInfo = GetThreadInfo();
 
-    return !threadName.empty() ? threadName : mGlobalVars.GetCurrentThreadId();
+    return !threadInfo.mName.empty() ? threadInfo.mName : threadInfo.mFlatId;
   }
   case FormatTraits::VariableId::ThreadId:
   {
-    return mGlobalVars.GetCurrentThreadId();
+    return GetThreadInfo().mFlatId;
   }
   case FormatTraits::VariableId::MessageType:
   {

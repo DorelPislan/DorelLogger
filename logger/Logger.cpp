@@ -68,12 +68,16 @@ void Logger::SetProcessName(std::wstring aName)
 
 void Logger::SetCurrentThreadName(std::wstring aName)
 {
-  // no need of synchronization here, GlobalVariables synchronizes access to thread specific data
+  // the map of threads data is shared by all threads; it is protected by mSyncer
+  const std::lock_guard<MutexType> lock(mSyncer);
+
   mGlobalVars.SetCurrentThreadName(std::move(aName));
 }
 
 void Logger::ClearCurrentThreadData()
 {
+  const std::lock_guard<MutexType> lock(mSyncer);
+
   mGlobalVars.ClearCurrentThreadData();
 }
 

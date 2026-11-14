@@ -1,7 +1,6 @@
 #include "GlobalVariables.h"
 //
 #include <filesystem>
-#include <mutex>
 //
 #include "../platform/Os.h"
 
@@ -17,24 +16,13 @@ GlobalVariables::GlobalVariables()
   mProcessName                   = procPath.filename().wstring();
 }
 
-GlobalVariables::ThreadData & GlobalVariables::GetOrCreateThreadData() const
+GlobalVariables::ThreadInfo & GlobalVariables::GetOrCreateThreadInfo() const
 {
-  const auto tid = Os::GetCurrentThreadId();
-  {
-    // fast path: the entry exists already, readers don't block each other
-    std::shared_lock lock(mThreadsLock);
-
-    auto it = mThreads.find(tid);
-    if (it != mThreads.end())
-      return it->second;
-  }
-
-  // first access from this thread
-  std::unique_lock lock(mThreadsLock);
-
-  auto [it, inserted] = mThreads.try_emplace(tid);
+  // std::this_thread::get_id() is cheap on every platform; the OS thread id (a syscall on Linux)
+  //   is read only once, when the entry is created
+  auto [it, inserted] = mThreads.try_emplace(std::this_thread::get_id());
   if (inserted)
-    it->second.mFlatId = std::to_wstring(tid);
+    it->second.mFlatId = std::to_wstring(Os::GetCurrentThreadId());
 
   return it->second;
 }
@@ -49,14 +37,9 @@ const std::wstring & GlobalVariables::GetCurrentProcessName() const
   return mProcessName;
 }
 
-const std::wstring & GlobalVariables::GetCurrentThreadName() const
+const GlobalVariables::ThreadInfo & GlobalVariables::GetCurrentThreadInfo() const
 {
-  return GetOrCreateThreadData().mName;
-}
-
-const std::wstring & GlobalVariables::GetCurrentThreadId() const
-{
-  return GetOrCreateThreadData().mFlatId;
+  return GetOrCreateThreadInfo();
 }
 
 const std::wstring & GlobalVariables::GetCustomVarValue() const
@@ -71,7 +54,7 @@ void GlobalVariables::SetProcessName(std::wstring aName)
 
 void GlobalVariables::SetCurrentThreadName(std::wstring aName)
 {
-  GetOrCreateThreadData().mName = std::move(aName);
+  GetOrCreateThreadInfo().mName = std::move(aName);
 }
 
 void GlobalVariables::SetCustomVarValue(std::wstring aValue)
@@ -81,9 +64,7 @@ void GlobalVariables::SetCustomVarValue(std::wstring aValue)
 
 void GlobalVariables::ClearCurrentThreadData()
 {
-  std::unique_lock lock(mThreadsLock);
-
-  mThreads.erase(Os::GetCurrentThreadId());
+  mThreads.erase(std::this_thread::get_id());
 }
 
 };  // namespace DorelLogger
