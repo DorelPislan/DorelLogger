@@ -51,20 +51,29 @@ bool WinApiFileSink::OpenFile(const std::filesystem::path & aFilePath,
                  (aTruncate ? CREATE_ALWAYS : OPEN_ALWAYS), FILE_ATTRIBUTE_NORMAL, nullptr);
   if (mLogFile == INVALID_HANDLE_VALUE)
   {
-    ErrorCode lastError = ::GetLastError();
+    const DWORD lastError = ::GetLastError();
 
-    std::wstring msg =
-      std::format(L"Opening log file [{}] returned: {}", aFilePath.c_str(), lastError.GetText());
+    std::wstring msg = std::format(L"Opening log file [{}] returned: {}\n", aFilePath.c_str(),
+                                   ErrorCode::FromWin32(lastError).GetText());
     ::OutputDebugString(msg.c_str());
+
+    // keep the open error available to the caller
+    ::SetLastError(lastError);
 
     return false;
   }
 
-  AddBOM();
-
-  ::SetFilePointer(mLogFile, 0, 0, FILE_END);
+  PrepareOpenedFile();
 
   return true;
+}
+
+void WinApiFileSink::PrepareOpenedFile()
+{
+  AddBOM();
+
+  // needed when the handle was not opened with FILE_APPEND_DATA only
+  ::SetFilePointer(mLogFile, 0, nullptr, FILE_END);
 }
 
 bool WinApiFileSink::OpenFileAtFirstUse(const std::filesystem::path & aFilePath,
@@ -91,16 +100,16 @@ bool WinApiFileSink::SetCustomOpener(FileOpener aCustomOpener)
     },
     [this, customOpener = std::move(aCustomOpener)]()
     {
-      mLogFile = customOpener();
+      HANDLE file = customOpener();
 
-      bool opened = mLogFile != INVALID_HANDLE_VALUE;
-      if (opened)
-      {
-        AddBOM();
-        ::SetFilePointer(mLogFile, 0, 0, FILE_END);
-      }
+      // some Windows APIs report failure with NULL instead of INVALID_HANDLE_VALUE
+      if (file == INVALID_HANDLE_VALUE)
+        return false;
 
-      return opened;
+      mLogFile = file;
+      PrepareOpenedFile();
+
+      return true;
     });
 }
 
@@ -125,10 +134,11 @@ int WinApiFileSink::LogMessage(FormatResolver & aResolver)
   DWORD bytesToWrite = static_cast<DWORD>(fullMsg.size() * sizeof(fullMsg[0]));
   DWORD bytesWritten = 0;
 
-  auto res = ::WriteFile(mLogFile, fullMsg.c_str(), bytesToWrite, &bytesWritten, nullptr);
-  res;
+  if (!::WriteFile(mLogFile, fullMsg.c_str(), bytesToWrite, &bytesWritten, nullptr))
+    return -1;
 
-  return static_cast<int>(bytesWritten);
+  // ISink contract: number of chars written
+  return static_cast<int>(bytesWritten / sizeof(fullMsg[0]));
 }
 
 void WinApiFileSink::AddBOM()

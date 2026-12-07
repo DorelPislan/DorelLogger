@@ -47,6 +47,10 @@ public:
                           bool                          aAllowWriteSharing,
                           bool                          aTruncate);
 
+  // the opener is called at first use; it returns the opened handle or
+  // INVALID_HANDLE_VALUE on failure; the sink owns and closes the handle.
+  // When write sharing is allowed, open with FILE_APPEND_DATA instead of GENERIC_WRITE
+  // so writes from different handles do not overwrite each other.
   bool SetCustomOpener(FileOpener aCustomOpener);
 
 private:
@@ -56,6 +60,7 @@ private:
 
   int LogMessage(FormatResolver & aResolver) override;
 
+  void PrepareOpenedFile();
   void AddBOM();
 };
 };  // namespace DorelLogger
