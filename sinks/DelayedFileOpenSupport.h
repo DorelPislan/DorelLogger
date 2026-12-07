@@ -6,10 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <tuple>
 //
-
-#include "..\utils\Types.h"
 
 namespace DorelLogger
 {
@@ -35,7 +32,6 @@ private:
   using DelayOpenParams = std::tuple<FileIsOpenFunction, OpenFileFunction>;
 
   std::unique_ptr<DelayOpenParams> mDelayOpenParams;
-  std::optional<MutexType>         mInitMutex;  // Protects the lazy initialization
 };
 
 };  // namespace DorelLogger

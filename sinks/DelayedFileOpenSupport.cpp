@@ -13,18 +13,11 @@ bool DelayedFileOpenSupport::PrepareDelayedFileOpen(FileIsOpenFunction aFileIsOp
 
   mDelayOpenParams = std::make_unique<DelayOpenParams>(aFileIsOpenFcn, aOpenFileFcn);
 
-  mInitMutex.emplace();
-
   return true;
 }
 
 bool DelayedFileOpenSupport::OpenFileDelayed()
 {
-  if (!mInitMutex)
-    return false;
-
-  const std::lock_guard<MutexType> lock(*mInitMutex);
-
   if (!mDelayOpenParams)
     return false;
 
