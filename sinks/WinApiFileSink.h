@@ -18,6 +18,8 @@ class FormatResolver;
 class WinApiFileSink : public SinkBase
 {
 public:
+  using FileOpener = std::function<HANDLE()>;
+
   // class - ctor
   WinApiFileSink();
 
@@ -36,6 +38,8 @@ public:
   bool OpenFileAtFirstUse(const std::filesystem::path & aFilePath,
                           bool                          aAllowWriteSharing,
                           bool                          aTruncate);
+
+  bool SetCustomOpener(FileOpener aCustomOpener);
 
 private:
   HANDLE mLogFile = INVALID_HANDLE_VALUE;

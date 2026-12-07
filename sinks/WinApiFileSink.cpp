@@ -76,6 +76,28 @@ bool WinApiFileSink::OpenFileAtFirstUse(const std::filesystem::path & aFilePath,
     });
 }
 
+bool WinApiFileSink::SetCustomOpener(FileOpener aCustomOpener)
+{
+  return mDelayedFileOpenSupport.PrepareDelayedFileOpen(
+    [this]()
+    {
+      return mLogFile != INVALID_HANDLE_VALUE;
+    },
+    [this, customOpener = std::move(aCustomOpener)]()
+    {
+      mLogFile = customOpener();
+
+      bool opened = mLogFile != INVALID_HANDLE_VALUE;
+      if (opened)
+      {
+        AddBOM();
+        ::SetFilePointer(mLogFile, 0, 0, FILE_END);
+      }
+
+      return opened;
+    });
+}
+
 int WinApiFileSink::LogMessage(FormatResolver & aResolver)
 {
   if (mLogFile == INVALID_HANDLE_VALUE)
