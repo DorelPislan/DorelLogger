@@ -5,10 +5,7 @@
 
 #include <filesystem>
 #include <fstream>
-#include <optional>
-#include <tuple>
 //
-#include "..\utils\Types.h"
 #include "DelayedFileOpenSupport.h"
 #include "SinkBase.h"
 

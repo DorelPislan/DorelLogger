@@ -102,7 +102,6 @@ bool WinApiFileSink::SetCustomOpener(FileOpener aCustomOpener)
     {
       HANDLE file = customOpener();
 
-      // some Windows APIs report failure with NULL instead of INVALID_HANDLE_VALUE
       if (file == INVALID_HANDLE_VALUE)
         return false;
 
