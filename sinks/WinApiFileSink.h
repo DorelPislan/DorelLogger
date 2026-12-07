@@ -3,10 +3,18 @@
 #ifndef _DOREL_LOGGER_WIN_API_FILE_SINK_H_
 #define _DOREL_LOGGER_WIN_API_FILE_SINK_H_
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif  // !WIN32_LEAN_AND_MEAN
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif  // !NOMINMAX
+
 #include <Windows.h>
 #include <filesystem>
+#include <functional>
 //
-#include "..\utils\Types.h"
 #include "DelayedFileOpenSupport.h"
 #include "SinkBase.h"
 
