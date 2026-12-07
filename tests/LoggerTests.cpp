@@ -190,7 +190,12 @@ int TestWinApiFileSink()
   std::filesystem::path filePath(crtDir);
   filePath.append(L"WinApiFileSink.log");
 
-  winApiFileSink->OpenFileAtFirstUse(filePath, false, false);
+  winApiFileSink->SetCustomOpener(
+    [filePath]()
+    {
+      return ::CreateFile(filePath.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                          nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    });
 
   log.AddSink(std::move(winApiFileSink));
 
