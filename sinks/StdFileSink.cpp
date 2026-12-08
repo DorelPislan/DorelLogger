@@ -44,6 +44,26 @@ bool StdFileSink::OpenFileAtFirstUse(std::filesystem::path aFilePath, bool aTrun
     });
 }
 
+bool StdFileSink::SetCustomOpener(FileOpener aCustomOpener)
+{
+  return mDelayedFileOpenSupport.PrepareDelayedFileOpen(
+    [this]()
+    {
+      return mLogStream.is_open();
+    },
+    [this, customOpener = std::move(aCustomOpener)]()
+    {
+      std::wofstream stream = customOpener();
+
+      if (!stream.is_open())
+        return false;
+
+      mLogStream = std::move(stream);
+
+      return true;
+    });
+}
+
 int StdFileSink::LogMessage(FormatResolver & aResolver)
 {
   // Lazy initialization check

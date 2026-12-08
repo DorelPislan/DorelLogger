@@ -46,13 +46,18 @@ bool WinRtFileSink::OpenFile(const std::filesystem::path & aFilePath, bool aTrun
   if (!file)
     return false;
 
-  mLogFile = file;
+  SetLogFile(std::move(file));
+
+  return true;
+}
+
+void WinRtFileSink::SetLogFile(winrt::Windows::Storage::StorageFile aFile)
+{
+  mLogFile = std::move(aFile);
 
   // since we have file then create an event used to synch writes in that file
   mLastOpCompletedEvent =
     ::CreateEventEx(nullptr, nullptr, CREATE_EVENT_INITIAL_SET, EVENT_ALL_ACCESS);
-
-  return true;
 }
 
 bool WinRtFileSink::OpenFileAtFirstUse(const std::filesystem::path & aFilePath, bool aTruncate)
@@ -66,6 +71,26 @@ bool WinRtFileSink::OpenFileAtFirstUse(const std::filesystem::path & aFilePath, 
     [this, aFilePath, aTruncate]()
     {
       return this->OpenFile(aFilePath, aTruncate);
+    });
+}
+
+bool WinRtFileSink::SetCustomOpener(FileOpener aCustomOpener)
+{
+  return mDelayedFileOpenSupport.PrepareDelayedFileOpen(
+    [this]()
+    {
+      return mLogFile != nullptr;
+    },
+    [this, customOpener = std::move(aCustomOpener)]()
+    {
+      winrt::Windows::Storage::StorageFile file = customOpener();
+
+      if (!file)
+        return false;
+
+      SetLogFile(std::move(file));
+
+      return true;
     });
 }
 

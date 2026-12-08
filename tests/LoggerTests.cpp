@@ -151,7 +151,63 @@ int TestStdFileSink()
   return 0;
 }
 
+int TestStdFileSinkCustomOpener()
+{
+  Logger log;
+
+  auto stdFileSink = std::make_unique<StdFileSink>();
+  stdFileSink->SetMessageFormat(kMessageFormat);
+
+  stdFileSink->SetCustomOpener(
+    []()
+    {
+      return std::wofstream(L"StdFileSinkCustom.log", std::ios::out | std::ios::app);
+    });
+
+  log.AddSink(std::move(stdFileSink));
+
+  log.SetMinLogLevel(MessageType::All);
+
+  log.LogMessage(MessageType::Info, DL_SRC_POS, L"Some info");
+  log.LogMessage(MessageType::Error, DL_SRC_POS, L"Some error");
+
+  return 0;
+}
+
 #ifdef _WIN32
+int TestWinRtFileSinkCustomOpener()
+{
+  Logger log;
+  auto   winRtFileSink = std::make_unique<WinRtFileSink>();
+
+  winRtFileSink->SetMessageFormat(kMessageFormat);
+
+  wchar_t crtDir[MAX_PATH];
+  ::GetCurrentDirectory(_countof(crtDir), crtDir);
+
+  std::wstring dirPath = crtDir;
+
+  winRtFileSink->SetCustomOpener(
+    [dirPath]()
+    {
+      using namespace winrt::Windows::Storage;
+
+      StorageFolder folder = StorageFolder::GetFolderFromPathAsync(dirPath).get();
+
+      return folder.CreateFileAsync(L"WinRtFileSinkCustom.log", CreationCollisionOption::OpenIfExists)
+        .get();
+    });
+
+  log.AddSink(std::move(winRtFileSink));
+
+  log.SetMinLogLevel(MessageType::All);
+
+  log.LogMessage(MessageType::Info, DL_SRC_POS, L"Some info");
+  log.LogMessage(MessageType::Error, DL_SRC_POS, L"Some error");
+
+  return 0;
+}
+
 int TestWinRtFileSink()
 {
   Logger log;
@@ -630,12 +686,14 @@ int main()
 
   TestFormat();
   TestStdFileSink();
+  TestStdFileSinkCustomOpener();
   TestMessageBuilder();
   TestEnumFormatter();
   TestLoggerBehavior();
 #ifdef _WIN32
   TestWindowsDebugSink();
   TestWinRtFileSink();
+  TestWinRtFileSinkCustomOpener();
   TestWinApiFileSink();
   TestValueWrapperClass();
 #endif  // _WIN32

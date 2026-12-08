@@ -4,6 +4,7 @@
 #define _DOREL_LOGGER_WINRT_FILE_SINK_H_
 
 #include <filesystem>
+#include <functional>
 //
 #include "SinkBase.h"
 
@@ -40,6 +41,8 @@ class FormatResolver;
 class WinRtFileSink : public SinkBase
 {
 public:
+  using FileOpener = std::function<winrt::Windows::Storage::StorageFile()>;
+
   // class -ctor
   WinRtFileSink();
 
@@ -48,6 +51,10 @@ public:
 
   bool OpenFile(const std::filesystem::path & aFilePath, bool aTruncate);
   bool OpenFileAtFirstUse(const std::filesystem::path & aFilePath, bool aTruncate);
+
+  // the opener is called at first use; it returns the opened file,
+  // or nullptr on failure.
+  bool SetCustomOpener(FileOpener aCustomOpener);
 
   static const wchar_t * const kName;
 
@@ -59,6 +66,8 @@ private:
   DelayedFileOpenSupport mDelayedFileOpenSupport;
 
   int LogMessage(FormatResolver & aResolver) override;
+
+  void SetLogFile(winrt::Windows::Storage::StorageFile aFile);
 
   
 winrt::Windows::Storage::StorageFile OpenLogFile(
