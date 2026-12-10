@@ -150,9 +150,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\logger\GlobalVariables.cpp">
       <Filter>logger</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\core\LoggerProvider.cpp">
-      <Filter>core</Filter>
-    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\platform\ErrorCodeWindows.cpp">
       <Filter>platform</Filter>
     </ClCompile>
