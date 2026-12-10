@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #endif
 
+#define DL_USE_DEFAULT_LOGGER_PROVIDER
+
 #include "../format/Format.h"
 #include "../formatters/StdTypes.h"
 #include "../sinks/SinkBase.h"
@@ -194,7 +196,8 @@ int TestWinRtFileSinkCustomOpener()
 
       StorageFolder folder = StorageFolder::GetFolderFromPathAsync(dirPath).get();
 
-      return folder.CreateFileAsync(L"WinRtFileSinkCustom.log", CreationCollisionOption::OpenIfExists)
+      return folder
+        .CreateFileAsync(L"WinRtFileSinkCustom.log", CreationCollisionOption::OpenIfExists)
         .get();
     });
 
