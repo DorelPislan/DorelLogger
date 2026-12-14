@@ -72,6 +72,17 @@
     }                                                                                   \
   }
 
+// LOG_ERROR_FMT and LOG_ERROR intentionally put a local variable named 'lastError' in scope of the
+//   message, so the caller can log the OS error code without fetching it first:
+//     LOG_ERROR_FMT(L"CreateFile failed: {:A}", lastError);
+//     LOG_ERROR(L"CreateFile failed: " << lastError);
+// - It is a DorelLogger::ErrorCode holding Os::GetLastError() (::GetLastError() on Windows,
+//   errno on Linux/macOS), so all ErrorCode format specs apply ({:x}, {:X}, {:D}, {:A}, ...).
+// - It is captured as the very first statement of the macro, before the logger is touched,
+//   so nothing done by the logging code can change it.
+// - It hides any variable named 'lastError' from the calling code inside the message.
+// - The 'lastError;' statement only silences the unused variable warning when the message
+//   does not use it.
 #define LOG_ERROR_FMT(aFormat, ...)                                     \
   {                                                                     \
     DorelLogger::ErrorCode lastError = DorelLogger::Os::GetLastError(); \

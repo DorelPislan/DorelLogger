@@ -147,7 +147,24 @@ LOG_ERROR_FMT(L"Error: {:D}", ErrorCode::FromHresult(hr));   // text description
 LOG_ERROR_FMT(L"Error: {:A}", ErrorCode::FromHresult(hr));   // hex + text description
 ```
 
-`LOG_ERROR` and `LOG_ERROR_FMT` macros automatically capture `::GetLastError()` into a `lastError` variable that you can include in your message.
+### The `lastError` variable
+
+`LOG_ERROR` and `LOG_ERROR_FMT` intentionally declare a local variable named `lastError` that your message can use without any setup:
+
+```cpp
+HANDLE file = ::CreateFileW(...);
+if (file == INVALID_HANDLE_VALUE)
+{
+  LOG_ERROR_FMT(L"CreateFile failed: {:A}", lastError);
+  // or
+  LOG_ERROR(L"CreateFile failed: " << lastError);
+}
+```
+
+- It is a `DorelLogger::ErrorCode` holding the OS last error: `::GetLastError()` on Windows, `errno` on Linux/macOS. All the `ErrorCode` format specs above apply.
+- It is captured as the very first thing the macro does, before the logger is touched, so the logging code cannot change it.
+- Inside the message it hides any variable of your own that is also named `lastError`.
+- It exists only inside the macro; it is not visible to the code after it.
 
 ## Severity Levels
 
