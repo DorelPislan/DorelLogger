@@ -15,84 +15,84 @@
 #define DL_SRC_POS __FILE__, __FUNCTION__, __LINE__
 #endif
 
-#define LOG_TRACE_FMT(aFormat, ...)                         \
-  {                                                         \
-    auto & logger = GET_LOGGER();                           \
-    if (logger.ShouldLog(DorelLogger::MessageType::Trace))  \
-    {                                                       \
-      logger.LogTraceFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
-    }                                                       \
+#define LOG_TRACE_FMT(aFormat, ...)                                  \
+  {                                                                  \
+    auto & dorelLoggerRef_ = GET_LOGGER();                           \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Trace))  \
+    {                                                                \
+      dorelLoggerRef_.LogTraceFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
+    }                                                                \
   }
 
-#define LOG_TRACE(msg)                                                                    \
-  {                                                                                       \
-    auto & logger = GET_LOGGER();                                                         \
-    if (logger.ShouldLog(DorelLogger::MessageType::Trace))                                \
-    {                                                                                     \
-      logger.LogTrace(DL_SRC_POS,                                                         \
-                      (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
-    }                                                                                     \
+#define LOG_TRACE(msg)                                                                             \
+  {                                                                                                \
+    auto & dorelLoggerRef_ = GET_LOGGER();                                                         \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Trace))                                \
+    {                                                                                              \
+      dorelLoggerRef_.LogTrace(DL_SRC_POS,                                                         \
+                               (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
+    }                                                                                              \
   }
 
-#define LOG_INFO_FMT(aFormat, ...)                         \
-  {                                                        \
-    auto & logger = GET_LOGGER();                          \
-    if (logger.ShouldLog(DorelLogger::MessageType::Info))  \
-    {                                                      \
-      logger.LogInfoFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
-    }                                                      \
+#define LOG_INFO_FMT(aFormat, ...)                                  \
+  {                                                                 \
+    auto & dorelLoggerRef_ = GET_LOGGER();                          \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Info))  \
+    {                                                               \
+      dorelLoggerRef_.LogInfoFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
+    }                                                               \
   }
 
-#define LOG_INFO(msg)                                                                    \
-  {                                                                                      \
-    auto & logger = GET_LOGGER();                                                        \
-    if (logger.ShouldLog(DorelLogger::MessageType::Info))                                \
-    {                                                                                    \
-      logger.LogInfo(DL_SRC_POS,                                                         \
-                     (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
-    }                                                                                    \
+#define LOG_INFO(msg)                                                                             \
+  {                                                                                               \
+    auto & dorelLoggerRef_ = GET_LOGGER();                                                        \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Info))                                \
+    {                                                                                             \
+      dorelLoggerRef_.LogInfo(DL_SRC_POS,                                                         \
+                              (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
+    }                                                                                             \
   }
 
-#define LOG_WARNING_FMT(aFormat, ...)                         \
-  {                                                           \
-    auto & logger = GET_LOGGER();                             \
-    if (logger.ShouldLog(DorelLogger::MessageType::Warning))  \
-    {                                                         \
-      logger.LogWarningFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
-    }                                                         \
+#define LOG_WARNING_FMT(aFormat, ...)                                  \
+  {                                                                    \
+    auto & dorelLoggerRef_ = GET_LOGGER();                             \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Warning))  \
+    {                                                                  \
+      dorelLoggerRef_.LogWarningFmt(DL_SRC_POS, aFormat, __VA_ARGS__); \
+    }                                                                  \
   }
 
-#define LOG_WARNING(msg)                                                                    \
-  {                                                                                         \
-    auto & logger = GET_LOGGER();                                                           \
-    if (logger.ShouldLog(DorelLogger::MessageType::Warning))                                \
-    {                                                                                       \
-      logger.LogWarning(DL_SRC_POS,                                                         \
-                        (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
-    }                                                                                       \
+#define LOG_WARNING(msg)                                                                \
+  {                                                                                     \
+    auto & dorelLoggerRef_ = GET_LOGGER();                                              \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Warning))                   \
+    {                                                                                   \
+      dorelLoggerRef_.LogWarning(                                                       \
+        DL_SRC_POS, (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
+    }                                                                                   \
   }
 
 #define LOG_ERROR_FMT(aFormat, ...)                                     \
   {                                                                     \
     DorelLogger::ErrorCode lastError = DorelLogger::Os::GetLastError(); \
     lastError;                                                          \
-    auto & logger = GET_LOGGER();                                       \
-    if (logger.ShouldLog(DorelLogger::MessageType::Error))              \
+    auto & dorelLoggerRef_ = GET_LOGGER();                              \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Error))     \
     {                                                                   \
-      logger.LogErrorFmt(DL_SRC_POS, aFormat, __VA_ARGS__);             \
+      dorelLoggerRef_.LogErrorFmt(DL_SRC_POS, aFormat, __VA_ARGS__);    \
     }                                                                   \
   }
 
-#define LOG_ERROR(msg)                                                                    \
-  {                                                                                       \
-    DorelLogger::ErrorCode lastError = DorelLogger::Os::GetLastError();                   \
-    lastError;                                                                            \
-    auto & logger = GET_LOGGER();                                                         \
-    if (logger.ShouldLog(DorelLogger::MessageType::Error))                                \
-    {                                                                                     \
-      logger.LogError(DL_SRC_POS,                                                         \
-                      (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
-    }                                                                                     \
+#define LOG_ERROR(msg)                                                                             \
+  {                                                                                                \
+    DorelLogger::ErrorCode lastError = DorelLogger::Os::GetLastError();                            \
+    lastError;                                                                                     \
+    auto & dorelLoggerRef_ = GET_LOGGER();                                                         \
+    if (dorelLoggerRef_.ShouldLog(DorelLogger::MessageType::Error))                                \
+    {                                                                                              \
+      dorelLoggerRef_.LogError(DL_SRC_POS,                                                         \
+                               (DorelLogger::MessageBuilder(DL_ESTIMATED_MESSAGE_LENGTH) << msg)); \
+    }                                                                                              \
   }
 
 #endif  //_DOREL_LOGGER_LOGGER_MACROS_H_
