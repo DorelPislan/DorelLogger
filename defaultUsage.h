@@ -10,6 +10,7 @@
 #include "formatters/AtlSpecific.h"
 #endif
 
+#include "core/Version.h"
 #include "core/LoggerProvider.h"
 #include "core/LoggerMacros.h"
 

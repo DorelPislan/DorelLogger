@@ -97,6 +97,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)..\core\MessageType.h">
       <Filter>core</Filter>
     </ClInclude>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\core\Version.h">
+      <Filter>core</Filter>
+    </ClInclude>
     <ClInclude Include="$(MSBuildThisFileDirectory)..\platform\ErrorCode.h">
       <Filter>platform</Filter>
     </ClInclude>
