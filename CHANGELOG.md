@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-16
+
+### Added
+- `WinApiFileSink::SetEncoding()`: files can be written in UTF-16LE with BOM (default, as before),
+  UTF-8 or UTF-8 with BOM. Text that is not valid UTF-16 is written as U+FFFD in UTF-8.
+- `StdFileSink::SetEncoding()`: files opened by the sink can be written in UTF-8 (default),
+  UTF-8 with BOM or UTF-16LE with BOM (same bytes as `WinApiFileSink`). The BOM is written only
+  when the file is empty. Streams returned by a custom opener are not affected.
+- `SetEncoding()` must be called before the file is opened; it returns `false` afterwards.
+
 ### Security
 - Format parser: a format ending inside a variable reference (e.g. `{Msg:`) read past the end
   of the format string. Such formats are now rejected.
@@ -26,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `StdFileSink` writes UTF-8 (no BOM) to files it opens itself.
 - Sink statistics use 64-bit counters.
+
+### Fixed
+- The `LOG_*` macros named their local logger reference `logger`, which hid a user variable with
+  that name used in the message. It is now `dorelLoggerRef_`.
 
 ## [2.0.0] - 2026-12-14
 
@@ -48,5 +62,6 @@ since February 2025.
 - `CurrentThreadNameSetter` helper for naming the current thread in log messages.
 - Version macros in `core/Version.h` (`DOREL_LOGGER_VERSION`, `DOREL_LOGGER_VERSION_STRING`, ...).
 
-[Unreleased]: https://github.com/DorelPislan/DorelLogger/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/DorelPislan/DorelLogger/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/DorelPislan/DorelLogger/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/DorelPislan/DorelLogger/releases/tag/v2.0.0

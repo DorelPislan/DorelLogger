@@ -76,7 +76,21 @@ fileSink->OpenFile(L"app.log", false);
 logger.AddSink(std::move(fileSink));
 ```
 
-Files opened by `StdFileSink::OpenFile()` / `OpenFileAtFirstUse()` are written in UTF-8.
+### File encoding
+
+`StdFileSink` and `WinApiFileSink` can write their files in UTF-8, UTF-8 with BOM or UTF-16LE
+with BOM. Defaults: UTF-8 for `StdFileSink` (files it opens itself), UTF-16LE for `WinApiFileSink`.
+Call `SetEncoding()` before the file is opened; afterwards it returns `false`:
+
+```cpp
+auto fileSink = std::make_unique<DorelLogger::WinApiFileSink>();
+fileSink->SetEncoding(DorelLogger::WinApiFileSink::FileEncoding::Utf8);
+fileSink->OpenFile(L"app.log", false, false);
+```
+
+The BOM is written only when the file is created (or empty), so appending to an existing file
+does not add a second one. Text that is not valid UTF-16 is written as U+FFFD in UTF-8 files.
+Streams returned by a `StdFileSink` custom opener keep their own encoding.
 
 ### Control characters are escaped
 
