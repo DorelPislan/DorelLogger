@@ -20,6 +20,7 @@
 #define DL_USE_DEFAULT_LOGGER_PROVIDER
 
 #include "../format/Format.h"
+#include "../format/FormatResolver.h"
 #include "../formatters/StdTypes.h"
 #include "../sinks/SinkBase.h"
 #include "../sinks/StdFileSink.h"
@@ -30,6 +31,7 @@
 #include "../sinks/WinRtFileSink.h"
 #include "../sinks/WindowsDebugStreamSink.h"
 #define ENABLE_ATL_CSTRING_FORMATTER
+#define ENABLE_ATL_CCOMBSTR_FORMATTER
 #endif  // _WIN32
 #include "../core/LoggerMacros.h"
 #include "../core/LoggerProvider.h"
@@ -44,7 +46,10 @@
 #include <cassert>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <initializer_list>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <source_location>
 #include <stdexcept>
@@ -609,6 +614,164 @@ void TestLoggerBehavior()
   assert(lines == expected);
 }
 
+// Builds a wchar_t string from code points (UTF-16 on Windows, UTF-32 elsewhere). Used instead of
+//   non-ASCII literals, whose meaning would depend on the encoding the compiler reads this file in.
+std::wstring WideFromCodePoints(std::initializer_list<char32_t> aCodePoints)
+{
+  std::wstring result;
+  for (char32_t cp : aCodePoints)
+  {
+    if (sizeof(wchar_t) == 2 && cp >= 0x10000)
+    {
+      cp -= 0x10000;
+      result.push_back(static_cast<wchar_t>(0xD800 + (cp >> 10)));
+      result.push_back(static_cast<wchar_t>(0xDC00 + (cp & 0x3FF)));
+    }
+    else
+    {
+      result.push_back(static_cast<wchar_t>(cp));
+    }
+  }
+  return result;
+}
+
+void TestFormatParserBounds()
+{
+  // formats that end inside a token: rejected, without reading past the end of the string
+  //   (the long ones live on the heap, where an over-read is caught by AddressSanitizer)
+  const wchar_t * const kTruncatedFormats[] = {
+    L"{Msg:",
+    L"{Msg:abc",
+    L"{-10Msg+5:x",
+    L"a verbatim prefix long enough to put the format on the heap {Msg:",
+    L"a verbatim prefix long enough to put the format on the heap {Msg:abc",
+  };
+  for (const auto * fmtStr : kTruncatedFormats)
+  {
+    Format fmt;
+    assert(!fmt.Set(fmtStr));
+  }
+
+  GlobalVariables vars;
+  auto            resolve = [&vars](std::wstring_view aFormat, std::wstring_view aMessage)
+  {
+    Format         fmt;
+    const bool     parsedOk = fmt.Set(aFormat);
+    FormatResolver resolver(vars, MessageType::Info, nullptr, nullptr, 0, aMessage);
+    return std::pair<bool, std::wstring>(parsedOk, resolver.Resolve(fmt));
+  };
+
+  // empty and non-empty verbatim suffixes
+  assert(resolve(L"[{Msg:}]", L"m") == std::make_pair(true, std::wstring(L"[m]")));
+  assert(resolve(L"[{Msg+2:()}]", L"abc") == std::make_pair(true, std::wstring(L"[bc()]")));
+
+  // numbers too large are clamped (and reported), never overflowed
+  {
+    auto [parsedOk, result] = resolve(L"{99999999999999999999Msg}", L"m");
+    assert(!parsedOk);
+    assert(result.size() == static_cast<size_t>(FormatTraits::kMaxNumberValue));
+  }
+  {
+    auto [parsedOk, result] = resolve(L"{Msg-99999999999}", L"abc");
+    assert(!parsedOk);
+    assert(result.empty());
+  }
+}
+
+std::string ReadTextFile(const std::filesystem::path & aPath)
+{
+  std::ifstream in(aPath);  // text mode: CRLF is read back as LF on Windows
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+std::unique_ptr<StdFileSink> MakeBareStdFileSink()
+{
+  auto sink = std::make_unique<StdFileSink>();
+  sink->SetMessageFormat(L"{Msg}");
+  sink->CollectStatistics(false);
+  return sink;
+}
+
+void TestStdFileSinkEncoding()
+{
+  // files opened by the sink are UTF-8; non-ASCII text must not stop the logging
+  const std::filesystem::path utf8Path = L"StdFileSinkUtf8.log";
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    auto sink = MakeBareStdFileSink();
+    assert(sink->OpenFile(utf8Path, true));
+    log.AddSink(std::move(sink));
+
+    std::wstring loneSurrogate = L"bad=";
+    loneSurrogate.push_back(static_cast<wchar_t>(0xD800));
+    loneSurrogate.push_back(L'x');
+
+    log.LogMessage(MessageType::Info, DL_SRC_POS, WideFromCodePoints({ U'u', U's', U'e', U'r', U'=', 0x0103, 0x4E2D, 0x1F600 }));
+    log.LogMessage(MessageType::Info, DL_SRC_POS, loneSurrogate);
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"still logging");
+  }
+  const std::string expectedUtf8 = "user="
+                                   "\xC4\x83"           // U+0103
+                                   "\xE4\xB8\xAD"       // U+4E2D
+                                   "\xF0\x9F\x98\x80"   // U+1F600 (a surrogate pair on Windows)
+                                   "\n"
+                                   "bad="
+                                   "\xEF\xBF\xBD"       // lone surrogate -> U+FFFD
+                                   "x\n"
+                                   "still logging\n";
+  assert(ReadTextFile(utf8Path) == expectedUtf8);
+
+  // a stream from a custom opener keeps its default "C" locale, which cannot encode some text:
+  //   that message fails, but the following ones must still be written
+  const std::filesystem::path customPath = L"StdFileSinkCustomRecover.log";
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    auto sink = MakeBareStdFileSink();
+    sink->SetCustomOpener(
+      [customPath]()
+      {
+        return std::wofstream(customPath, std::ios::out | std::ios::trunc);
+      });
+    log.AddSink(std::move(sink));
+
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"before");
+    log.LogMessage(MessageType::Info, DL_SRC_POS, WideFromCodePoints({ U'u', U's', U'e', U'r', U'=', 0x4E2D }));
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"after");
+  }
+  const std::string customText = ReadTextFile(customPath);
+  assert(customText.starts_with("before\n"));
+  assert(customText.ends_with("after\n"));
+}
+
+void TestNarrowStringWidening()
+{
+  // bytes >= 0x80 become U+0080..U+00FF, not sign-extended values like 0xFFC3
+  MessageBuilder msg;
+  msg << std::string("\xC3\xA9") << std::string_view("\xFF") << "\x80";
+  assert(static_cast<const std::wstring &>(msg) == WideFromCodePoints({ 0xC3, 0xA9, 0xFF, 0x80 }));
+
+#ifdef _WIN32
+  CStringA narrowStr("\xE9");
+  assert(std::format(L"{}", narrowStr) == WideFromCodePoints({ 0xE9 }));
+#endif  // _WIN32
+}
+
+#ifdef _WIN32
+void TestComBstrFormatter()
+{
+  // an empty CComBSTR holds a NULL BSTR
+  const CComBSTR emptyBstr;
+  assert(std::format(L"[{}]", emptyBstr) == L"[]");
+
+  const CComBSTR bstr(L"abc");
+  assert(std::format(L"[{}]", bstr) == L"[abc]");
+}
+#endif  // _WIN32
+
 void EnableLeakTracking()
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
@@ -693,7 +856,11 @@ int main()
   TestMessageBuilder();
   TestEnumFormatter();
   TestLoggerBehavior();
+  TestFormatParserBounds();
+  TestStdFileSinkEncoding();
+  TestNarrowStringWidening();
 #ifdef _WIN32
+  TestComBstrFormatter();
   TestWindowsDebugSink();
   TestWinRtFileSink();
   TestWinRtFileSinkCustomOpener();
