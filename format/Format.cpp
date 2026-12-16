@@ -51,6 +51,40 @@ std::wstring Format::Token::ToString() const
 }
 
 /////////////////////////////////////////////////////////////////
+Format::Format(const Format & aOther)
+{
+  Set(aOther.mFormat);
+}
+
+Format::Format(Format && aOther)
+{
+  *this = std::move(aOther);
+}
+
+Format & Format::operator=(const Format & aOther)
+{
+  if (this != &aOther)
+    Set(aOther.mFormat);
+
+  return *this;
+}
+
+Format & Format::operator=(Format && aOther)
+{
+  if (this != &aOther)
+  {
+    mFormat = std::move(aOther.mFormat);
+    mErrors.reset();
+    Parse();  // the views must refer to the string now owned by this object
+
+    // leave the source empty and consistent: its tokens pointed into the moved string
+    aOther.mFormat.clear();
+    aOther.mTokens.clear();
+    aOther.mErrors.reset();
+  }
+  return *this;
+}
+
 bool Format::Set(std::wstring_view aFormat)
 {
   mFormat = aFormat;

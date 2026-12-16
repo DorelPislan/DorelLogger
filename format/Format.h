@@ -54,6 +54,14 @@ public:
   // class c-tor
   Format() = default;
 
+  // The tokens hold views into mFormat, so a plain member-wise copy/move would leave them pointing
+  //   into the source object (dangling once it is gone, or right away for a moved short string).
+  //   Copy and move therefore parse the format again, for the views to refer to this object.
+  Format(const Format & aOther);
+  Format(Format && aOther);  // not noexcept: parsing allocates
+  Format & operator=(const Format & aOther);
+  Format & operator=(Format && aOther);
+
   // Returns true if format was parsed without errors
   bool Set(std::wstring_view aFormat);
 
