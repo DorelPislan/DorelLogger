@@ -772,6 +772,95 @@ void TestComBstrFormatter()
 }
 #endif  // _WIN32
 
+void TestControlCharsEscaping()
+{
+  const std::wstring forged = L"user=x\r\n2026-12-16 [ERROR] forged line";
+  const std::wstring others =
+    WideFromCodePoints({ U'a', 0x1B, 0x7F, 0x85, U'\t', 0x2028, 0x202E, 0x2066, U'b' });
+
+  // escaped by default; system messages (prolog) are written as they are
+  std::vector<std::wstring> lines;
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+    log.AddSink(std::make_unique<MemorySink>(lines));
+    log.SetSessionProlog(L"PROLOG\nline 2");
+
+    log.LogMessage(MessageType::Info, DL_SRC_POS, forged);
+    log.LogMessage(MessageType::Info, DL_SRC_POS, others);
+  }
+  const std::vector<std::wstring> expected = {
+    L"PROLOG\nline 2",
+    L"user=x\\r\\n2026-12-16 [ERROR] forged line",
+    L"a\\x1B\\x7F\\x85\t\\u2028\\u202E\\u2066b",
+  };
+  assert(lines == expected);
+
+  // the sink can opt out
+  std::vector<std::wstring> rawLines;
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+    log.AddSink(std::make_unique<MemorySink>(rawLines));
+    assert(log.WithSink(L"MemorySink",
+                        [](ISink & aSink)
+                        {
+                          aSink.SetEscapeControlChars(false);
+                        }));
+
+    log.LogMessage(MessageType::Info, DL_SRC_POS, forged);
+  }
+  assert(rawLines == std::vector<std::wstring>{ forged });
+
+  // every variable is escaped, after trimming; the text of the format is not
+  GlobalVariables vars;
+  vars.SetCustomVarValue(L"a\nb");
+
+  Format fmt;
+  assert(fmt.Set(L"[{CustVar}] {Msg+3:\n}"));
+
+  FormatResolver resolver(vars, MessageType::Info, nullptr, nullptr, 0, L"xyz\ncd");
+  assert(resolver.Resolve(fmt, true) == L"[a\\nb] \\ncd\n");
+  assert(resolver.Resolve(fmt, false) == L"[a\nb] \ncd\n");
+}
+
+void TestFormatCopyAndMove()
+{
+  // tokens of a copy/move must refer to the new object's string, not to the source
+  GlobalVariables vars;
+  auto            resolve = [&vars](const Format & aFormat)
+  {
+    FormatResolver resolver(vars, MessageType::Info, nullptr, nullptr, 0, L"m");
+    return resolver.Resolve(aFormat);
+  };
+
+  const wchar_t * const kFormats[] = {
+    L"<{Msg}>",  // short: stored inside the string object itself (SSO)
+    L"a format long enough to be allocated on the heap <{Msg}>",
+  };
+  for (const auto * fmtStr : kFormats)
+  {
+    std::wstring expected(fmtStr);
+    expected.replace(expected.find(L"{Msg}"), 5, L"m");
+
+    auto original = std::make_unique<Format>();
+    original->Set(fmtStr);
+
+    Format copied(*original);
+    Format copyAssigned;
+    copyAssigned = *original;
+    Format moved(std::move(*original));
+    Format moveAssigned;
+    moveAssigned = std::move(copyAssigned);
+
+    original.reset();  // views still pointing into it would now dangle
+
+    assert(resolve(copied) == expected);
+    assert(resolve(moved) == expected);
+    assert(resolve(moveAssigned) == expected);
+  }
+}
+
 void EnableLeakTracking()
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
@@ -859,6 +948,8 @@ int main()
   TestFormatParserBounds();
   TestStdFileSinkEncoding();
   TestNarrowStringWidening();
+  TestControlCharsEscaping();
+  TestFormatCopyAndMove();
 #ifdef _WIN32
   TestComBstrFormatter();
   TestWindowsDebugSink();
