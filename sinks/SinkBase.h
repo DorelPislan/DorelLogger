@@ -28,6 +28,8 @@ public:
   MessageType GetMinLogLevel() const override;
   bool        ShouldLog(MessageType aType) const override;
 
+  void SetEscapeControlChars(bool aEscape) override;
+
   void CollectStatistics(bool aCollect) override;
 
   void DumpStatistics(FormatResolver & aResolver) override;
@@ -45,6 +47,9 @@ protected:
   MessageType mMinLogLevel;
 
   bool mCollectStatistics = true;
+
+  // user messages only: system messages (prolog, epilog, statistics) are written as they are
+  bool mEscapeControlChars = true;
 
   Format mFormat;
 

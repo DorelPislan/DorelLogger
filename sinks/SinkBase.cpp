@@ -36,6 +36,11 @@ bool SinkBase::ShouldLog(MessageType aType) const
   return aType >= mMinLogLevel;
 }
 
+void SinkBase::SetEscapeControlChars(bool aEscape)
+{
+  mEscapeControlChars = aEscape;
+}
+
 void SinkBase::CollectStatistics(bool aCollect)
 {
   mCollectStatistics = aCollect;
@@ -67,9 +72,11 @@ std::wstring SinkBase::ComputeFullMessage(FormatResolver & aResolver)
   if (!shouldLog)
     return {};
 
-  auto formatFromResolver = aResolver.GetFormat();
-  auto formatToUse        = formatFromResolver ? *formatFromResolver : SinkBase::GetMessageFormat();
-  std::wstring fullMsg    = aResolver.Resolve(formatToUse);
+  // by reference: no copy of the format per message
+  const Format * formatFromResolver = aResolver.GetFormat();
+  const Format & formatToUse = formatFromResolver ? *formatFromResolver : SinkBase::GetMessageFormat();
+
+  std::wstring fullMsg = aResolver.Resolve(formatToUse, mEscapeControlChars && !isSystemMsg);
 
   // statistics describe the user's messages only
   if (!isSystemMsg)

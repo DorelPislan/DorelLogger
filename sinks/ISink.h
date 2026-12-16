@@ -30,6 +30,11 @@ public:
   virtual MessageType GetMinLogLevel() const              = 0;
   virtual bool        ShouldLog(MessageType aType) const  = 0;
 
+  // Escaping of control characters (CR, LF, ...) in the values written by the sink, so logged
+  //   data cannot forge or hide log lines. On by default in SinkBase. Not pure, so sinks that
+  //   implement ISink directly keep compiling; they decide themselves whether to escape.
+  virtual void SetEscapeControlChars(bool /*aEscape*/) {}
+
   virtual void CollectStatistics(bool aCollect)           = 0;
   virtual void DumpStatistics(FormatResolver & aResolver) = 0;
 

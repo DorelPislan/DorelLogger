@@ -48,7 +48,14 @@ public:
   void           SetFormat(const Format * aFormat);
   const Format * GetFormat() const;
 
-  std::wstring Resolve(const Format & aFormat);
+  // When aEscapeControlChars is true, control characters in the values of the variables are
+  //   replaced by escape sequences (see EscapeControlChars()); the text of the format is kept as is.
+  std::wstring Resolve(const Format & aFormat, bool aEscapeControlChars = false);
+
+  // Replaces the characters that could forge or hide log lines with visible escape sequences:
+  //   CR/LF -> \r \n, other C0/C1 controls and DEL -> \xHH, Unicode line/paragraph separators and
+  //   bidirectional controls -> \uHHHH. Tab is kept. Backslash is not escaped.
+  static void EscapeControlChars(std::wstring & aValue);
 
 private:
   const GlobalVariables & mGlobalVars;

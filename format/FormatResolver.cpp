@@ -1,6 +1,9 @@
 #include "FormatResolver.h"
 //
+#include <algorithm>
+#include <cstdint>
 #include <format>
+#include <iterator>
 //
 #include "../logger/GlobalVariables.h"
 #include "Format.h"
@@ -85,7 +88,57 @@ const Format * FormatResolver::GetFormat() const
   return mFormat;
 }
 
-std::wstring FormatResolver::Resolve(const Format & aFormat)
+namespace
+{
+bool NeedsEscape(wchar_t aCh)
+{
+  const auto ch = static_cast<uint32_t>(aCh) & (sizeof(wchar_t) == 2 ? 0xFFFFu : 0xFFFFFFFFu);
+
+  if (ch == L'\t')
+    return false;
+
+  return (ch < 0x20) ||                       // C0 controls, CR and LF included
+         (ch >= 0x7F && ch <= 0x9F) ||        // DEL and C1 controls (NEL included)
+         (ch == 0x2028) || (ch == 0x2029) ||  // line / paragraph separators
+         (ch >= 0x202A && ch <= 0x202E) ||    // bidirectional embeddings and overrides
+         (ch >= 0x2066 && ch <= 0x2069);      // bidirectional isolates
+}
+}  // namespace
+
+/*static*/ void FormatResolver::EscapeControlChars(std::wstring & aValue)
+{
+  auto firstToEscape = std::find_if(aValue.begin(), aValue.end(), NeedsEscape);
+  if (firstToEscape == aValue.end())
+    return;  // the usual case: nothing to do
+
+  std::wstring escaped;
+  escaped.reserve(aValue.size() + 16);
+  escaped.append(aValue.begin(), firstToEscape);
+
+  for (auto it = firstToEscape; it != aValue.end(); ++it)
+  {
+    const wchar_t ch = *it;
+    if (!NeedsEscape(ch))
+    {
+      escaped.push_back(ch);
+      continue;
+    }
+
+    const auto code = static_cast<uint32_t>(ch) & (sizeof(wchar_t) == 2 ? 0xFFFFu : 0xFFFFFFFFu);
+    if (ch == L'\r')
+      escaped.append(L"\\r");
+    else if (ch == L'\n')
+      escaped.append(L"\\n");
+    else if (code <= 0xFF)
+      std::format_to(std::back_inserter(escaped), L"\\x{:02X}", code);
+    else
+      std::format_to(std::back_inserter(escaped), L"\\u{:04X}", code);
+  }
+
+  aValue = std::move(escaped);
+}
+
+std::wstring FormatResolver::Resolve(const Format & aFormat, bool aEscapeControlChars)
 {
   std::wstring result;
   result.reserve(kEstimatedMsgLength);
@@ -111,6 +164,12 @@ std::wstring FormatResolver::Resolve(const Format & aFormat)
           std::min(static_cast<size_t>(tk.mTrimLeftOrKeepRightLength), varValue.size());
         varValue.erase(varValue.begin(), varValue.begin() + (varValue.size() - countToKeepRight));
       }
+
+      // after trimming, so an escape sequence is never cut in half; before the suffix, which
+      //   belongs to the format
+      if (aEscapeControlChars)
+        EscapeControlChars(varValue);
+
       varValue.append(tk.mString);
 
       auto [spacesInFront, spacesInBack] =
