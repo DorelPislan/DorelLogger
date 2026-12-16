@@ -1,3 +1,4 @@
 /tests/win/.vs
 /tests/win/LoggerTests
 /tests/win/x64
+/tests/win/output
