@@ -5,8 +5,10 @@
 #include <cstring>
 #include <cwchar>
 #include <locale>
+#include <system_error>
 //
 #include "../format/FormatResolver.h"
+#include "../platform/Os.h"
 
 namespace DorelLogger
 {
@@ -180,6 +182,114 @@ private:
     return 4;
   }
 };
+
+/**
+ * Output-only codecvt facet that writes wchar_t text as UTF-16 little endian.
+ *
+ * Where wchar_t is UTF-16 (Windows) each unit is written as is, lone surrogates included, so the
+ *   bytes match what WinApiFileSink writes. Where wchar_t is UTF-32, code points above U+FFFF
+ *   become surrogate pairs and invalid values (surrogates, above U+10FFFF) become U+FFFD.
+ *
+ * The file must be opened in binary mode: in text mode every 0x0A byte (the low byte of '\n'
+ *   but also of characters such as U+010A) would be expanded to 0x0D 0x0A on Windows.
+ */
+class Utf16LeOutputCodecvt : public std::codecvt<wchar_t, char, std::mbstate_t>
+{
+public:
+  explicit Utf16LeOutputCodecvt(size_t aRefs = 0)
+    : std::codecvt<wchar_t, char, std::mbstate_t>(aRefs)
+  {
+  }
+
+protected:
+  result do_out(state_type &,
+                const wchar_t *  aFrom,
+                const wchar_t *  aFromEnd,
+                const wchar_t *& aFromNext,
+                char *           aTo,
+                char *           aToEnd,
+                char *&          aToNext) const override
+  {
+    aFromNext = aFrom;
+    aToNext   = aTo;
+
+    while (aFromNext != aFromEnd)
+    {
+      char   bytes[4];
+      size_t bytesCount = 0;
+
+      uint32_t cp = static_cast<uint32_t>(*aFromNext);
+      if constexpr (sizeof(wchar_t) == 2)
+      {
+        bytesCount = PutUnit(cp & 0xFFFF, bytes);
+      }
+      else
+      {
+        if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+          cp = kReplacementChar;
+
+        if (cp >= 0x10000)
+        {
+          cp -= 0x10000;
+          bytesCount = PutUnit(0xD800 + (cp >> 10), bytes);
+          bytesCount += PutUnit(0xDC00 + (cp & 0x3FF), bytes + bytesCount);
+        }
+        else
+        {
+          bytesCount = PutUnit(cp, bytes);
+        }
+      }
+
+      if (static_cast<size_t>(aToEnd - aToNext) < bytesCount)
+        return partial;  // no room: this unit is left unconsumed
+
+      std::memcpy(aToNext, bytes, bytesCount);
+      aToNext += bytesCount;
+      ++aFromNext;
+    }
+    return ok;
+  }
+
+  result do_unshift(state_type &, char * aTo, char *, char *& aToNext) const override
+  {
+    aToNext = aTo;
+    return noconv;  // stateless
+  }
+
+  result do_in(state_type &,
+               const char *       aFrom,
+               const char *,
+               const char *&      aFromNext,
+               wchar_t *          aTo,
+               wchar_t *,
+               wchar_t *&         aToNext) const override
+  {
+    // the sink only writes
+    aFromNext = aFrom;
+    aToNext   = aTo;
+    return error;
+  }
+
+  int  do_encoding() const noexcept override { return 0; }  // variable length where UTF-32
+  bool do_always_noconv() const noexcept override { return false; }
+  int  do_max_length() const noexcept override { return 4; }
+
+  int do_length(state_type &, const char * aFrom, const char * aFromEnd, size_t) const override
+  {
+    return static_cast<int>(aFromEnd - aFrom);
+  }
+
+private:
+  static constexpr uint32_t kReplacementChar = 0xFFFD;
+
+  // writes one UTF-16 unit, low byte first; returns the length
+  static size_t PutUnit(uint32_t aUnit, char * aOut)
+  {
+    aOut[0] = static_cast<char>(aUnit & 0xFF);
+    aOut[1] = static_cast<char>((aUnit >> 8) & 0xFF);
+    return 2;
+  }
+};
 }  // namespace
 
 const wchar_t * const StdFileSink::kName = L"StdFileSink";
@@ -203,12 +313,56 @@ bool StdFileSink::OpenFile(std::filesystem::path aFilePath, bool aTruncate)
   if (mLogStream.is_open())
     return false;
 
-  // write UTF-8: must be set before the file is opened
-  mLogStream.imbue(std::locale(mLogStream.getloc(), new Utf8OutputCodecvt()));
+  std::ios::openmode mode = std::ios::out | (aTruncate ? std::ios::trunc : std::ios::app);
 
-  mLogStream.open(aFilePath, std::ios::out | (aTruncate ? std::ios::trunc : std::ios::app));
+  // the facet must be set before the file is opened
+  if (mEncoding == FileEncoding::Utf16Le)
+  {
+    mLogStream.imbue(std::locale(mLogStream.getloc(), new Utf16LeOutputCodecvt()));
 
-  return mLogStream.is_open();
+    // binary: text mode would expand every 0x0A byte of the UTF-16 output; the EOL is then
+    //   written by the sink itself
+    mode |= std::ios::binary;
+    mEol = Os::GetEol();
+  }
+  else
+  {
+    mLogStream.imbue(std::locale(mLogStream.getloc(), new Utf8OutputCodecvt()));
+
+    mEol = L"\n";  // text mode: the stream turns it into the platform EOL
+  }
+
+  mLogStream.open(aFilePath, mode);
+
+  if (!mLogStream.is_open())
+    return false;
+
+  if (mEncoding != FileEncoding::Utf8)
+  {
+    std::error_code ec;
+    const auto      fileSize = std::filesystem::file_size(aFilePath, ec);
+
+    // U+FEFF goes through the facet: EF BB BF in UTF-8, FF FE in UTF-16LE
+    if (!ec && fileSize == 0)
+      mLogStream.put(static_cast<wchar_t>(0xFEFF));
+  }
+
+  return true;
+}
+
+bool StdFileSink::SetEncoding(FileEncoding aEncoding)
+{
+  // the BOM has already been written for the current encoding
+  if (mLogStream.is_open())
+    return false;
+
+  mEncoding = aEncoding;
+  return true;
+}
+
+StdFileSink::FileEncoding StdFileSink::GetEncoding() const
+{
+  return mEncoding;
 }
 
 bool StdFileSink::OpenFileAtFirstUse(std::filesystem::path aFilePath, bool aTruncate)
@@ -239,6 +393,7 @@ bool StdFileSink::SetCustomOpener(FileOpener aCustomOpener)
         return false;
 
       mLogStream = std::move(stream);
+      mEol       = L"\n";  // the opener's stream is assumed to be in text mode
 
       return true;
     });
@@ -261,7 +416,7 @@ int StdFileSink::LogMessage(FormatResolver & aResolver)
 
   assert(mLogStream.is_open());
 
-  fullMsg.append(L"\n");  // for fstream only \n is EOL
+  fullMsg.append(mEol);
 
   // write to file
   mLogStream << fullMsg;

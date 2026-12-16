@@ -757,6 +757,12 @@ std::string ReadTextFile(const std::filesystem::path & aPath)
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+std::string ReadBinaryFile(const std::filesystem::path & aPath)
+{
+  std::ifstream in(aPath, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
 std::unique_ptr<StdFileSink> MakeBareStdFileSink()
 {
   auto sink = std::make_unique<StdFileSink>();
@@ -818,6 +824,86 @@ void TestStdFileSinkEncoding()
   const std::string customText = ReadTextFile(customPath);
   assert(customText.starts_with("before\n"));
   assert(customText.ends_with("after\n"));
+
+  // Utf8Bom: the BOM is written when the file is created, not again when appending to it
+  assert(StdFileSink().GetEncoding() == StdFileSink::FileEncoding::Utf8);
+
+  const std::filesystem::path bomPath = L"StdFileSinkUtf8Bom.log";
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    auto sink = MakeBareStdFileSink();
+
+    // calls are kept out of assert() so they still run in Release builds
+    const bool encodingSet = sink->SetEncoding(StdFileSink::FileEncoding::Utf8Bom);
+    const bool fileOpened  = sink->OpenFile(bomPath, true);
+    assert(encodingSet && fileOpened);
+
+    // the BOM was already written for the current encoding
+    const bool changedAfterOpen = sink->SetEncoding(StdFileSink::FileEncoding::Utf8);
+    assert(!changedAfterOpen);
+    assert(sink->GetEncoding() == StdFileSink::FileEncoding::Utf8Bom);
+    (void)encodingSet, (void)fileOpened, (void)changedAfterOpen;
+
+    log.AddSink(std::move(sink));
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"first");
+  }
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    // a delayed open is not an open file yet, so the encoding can still be set
+    auto       sink        = MakeBareStdFileSink();
+    const bool delayedOpen = sink->OpenFileAtFirstUse(bomPath, false);
+    const bool encodingSet = sink->SetEncoding(StdFileSink::FileEncoding::Utf8Bom);
+    assert(delayedOpen && encodingSet);
+    (void)delayedOpen, (void)encodingSet;
+
+    log.AddSink(std::move(sink));
+    log.LogMessage(MessageType::Info, DL_SRC_POS, L"second");
+  }
+  assert(ReadTextFile(bomPath) == "\xEF\xBB\xBF" "first\nsecond\n");
+
+  // Utf16Le: same bytes as WinApiFileSink (BOM FF FE, platform EOL); U+010A has a 0x0A low byte,
+  //   which text mode would expand on Windows
+  const std::filesystem::path utf16Path = L"StdFileSinkUtf16.log";
+  for (bool append : { false, true })
+  {
+    Logger log;
+    log.SetMinLogLevel(MessageType::All);
+
+    auto sink = MakeBareStdFileSink();
+
+    // the second pass appends through a delayed open: no second BOM
+    const bool encodingSet = sink->SetEncoding(StdFileSink::FileEncoding::Utf16Le);
+    const bool fileOpened  = append ? sink->OpenFileAtFirstUse(utf16Path, false)
+                                    : sink->OpenFile(utf16Path, true);
+    assert(encodingSet && fileOpened);
+    (void)encodingSet, (void)fileOpened;
+
+    log.AddSink(std::move(sink));
+    log.LogMessage(MessageType::Info, DL_SRC_POS,
+                   append ? std::wstring(L"b") : WideFromCodePoints({ U'a', 0x010A, 0x1F600 }));
+  }
+
+  std::string utf16Eol;
+  for (wchar_t ch : Os::GetEol())
+  {
+    utf16Eol += static_cast<char>(ch);
+    utf16Eol += '\0';
+  }
+
+  std::string expectedUtf16("\xFF\xFE"                    // BOM
+                            "a\0"                         // U+0061
+                            "\x0A\x01"                    // U+010A
+                            "\x3D\xD8\x00\xDE",           // U+1F600 as a surrogate pair
+                            10);
+  expectedUtf16 += utf16Eol;
+  expectedUtf16 += std::string("b\0", 2);
+  expectedUtf16 += utf16Eol;
+
+  assert(ReadBinaryFile(utf16Path) == expectedUtf16);
 }
 
 void TestNarrowStringWidening()
