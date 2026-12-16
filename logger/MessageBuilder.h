@@ -49,7 +49,12 @@ public:
    */
   MessageBuilder & operator<<(const std::string_view & aStrView)
   {
-    (*this).append(aStrView.cbegin(), aStrView.cend());
+    // each byte becomes one wchar_t (Latin-1); go through unsigned char so bytes >= 0x80 are not
+    //   sign-extended into invalid values like 0xFFC3
+    this->reserve(this->size() + aStrView.size());
+    for (char ch : aStrView)
+      this->push_back(static_cast<wchar_t>(static_cast<unsigned char>(ch)));
+
     return (*this);
   }
 
@@ -77,9 +82,7 @@ public:
    */
   MessageBuilder & operator<<(const std::string & aStr)
   {
-    (*this).append(aStr.begin(), aStr.end());
-
-    return (*this);
+    return (*this) << std::string_view(aStr);
   }
 
   // since we use std::format for conversion the code is the same for every type

@@ -85,6 +85,11 @@ constexpr std::wstring_view kCustomVarDescriptor  = L"CustVar";
 
 constexpr std::wstring_view kMessageDescriptor = L"Msg";
 
+// largest width / trim / keep length accepted in a format; bigger values are clamped to it
+//   (and reported as a format error), so a format cannot overflow an int or make every
+//   message allocate huge padding
+constexpr int kMaxNumberValue = 9999;
+
 const char kTrimLeftMarker       = '-';
 const char kKeepRightMarker      = '+';
 const char kVerbatimSuffixMarker = ':';

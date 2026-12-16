@@ -333,7 +333,13 @@ const GlobalVariables::ThreadInfo & FormatResolver::GetThreadInfo() const
 
 /*static*/ std::wstring FormatResolver::ToWideString(std::string_view aNarrowString)
 {
-  return std::wstring(aNarrowString.begin(), aNarrowString.end());
+  // through unsigned char: bytes >= 0x80 must not be sign-extended into invalid wchar_t values
+  std::wstring result;
+  result.reserve(aNarrowString.size());
+  for (char ch : aNarrowString)
+    result.push_back(static_cast<wchar_t>(static_cast<unsigned char>(ch)));
+
+  return result;
 }
 
 };  // namespace DorelLogger

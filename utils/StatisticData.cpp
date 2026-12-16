@@ -11,29 +11,29 @@ void StatisticData::AnalyzeMessage(const FormatResolver & aResolver, const std::
 {
   mTotalMsgsCount++;
 
-  int crtMsgLength = static_cast<int>(aFullMsg.size());
-  mMinMsgLength    = std::min(mMinMsgLength, crtMsgLength);
-  mMaxMsgLength    = std::max(mMaxMsgLength, crtMsgLength);
+  auto crtMsgLength = static_cast<int64_t>(aFullMsg.size());
+  mMinMsgLength     = std::min(mMinMsgLength, crtMsgLength);
+  mMaxMsgLength     = std::max(mMaxMsgLength, crtMsgLength);
 
   mTotalMsgsLength += crtMsgLength;
 
   auto & msgBody         = aResolver.GetMessageBody();
-  int    crtHeaderLength = crtMsgLength - static_cast<int>(msgBody.size());
+  auto   crtHeaderLength = crtMsgLength - static_cast<int64_t>(msgBody.size());
   mMinHeaderLength       = std::min(mMinHeaderLength, crtHeaderLength);
   mMaxHeaderLength       = std::max(mMaxHeaderLength, crtHeaderLength);
 
   auto srcFilePath = aResolver.GetSourceFile();
   if (srcFilePath)
   {
-    int crtSrcFilePathLength = static_cast<int>(std::strlen(srcFilePath));
-    mMinSourceFileLength     = std::min(mMinSourceFileLength, crtSrcFilePathLength);
-    mMaxSourceFileLength     = std::max(mMaxSourceFileLength, crtSrcFilePathLength);
+    auto crtSrcFilePathLength = static_cast<int64_t>(std::strlen(srcFilePath));
+    mMinSourceFileLength      = std::min(mMinSourceFileLength, crtSrcFilePathLength);
+    mMaxSourceFileLength      = std::max(mMaxSourceFileLength, crtSrcFilePathLength);
   }
 
   auto srcFuncName = aResolver.GetSourceFunction();
   if (srcFuncName)
   {
-    int crtFuncNameLength = static_cast<int>(std::strlen(srcFuncName));
+    auto crtFuncNameLength = static_cast<int64_t>(std::strlen(srcFuncName));
     mMinFcnNameLength     = std::min(mMinFcnNameLength, crtFuncNameLength);
     mMaxFcnNameLength     = std::max(mMaxFcnNameLength, crtFuncNameLength);
   }

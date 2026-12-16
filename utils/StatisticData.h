@@ -2,6 +2,7 @@
 #define _DOREL_LOGGER_STATISTIC_DATA_H_
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <utility>
 //
@@ -26,27 +27,31 @@ public:
   std::wstring GetFlatResults(const std::wstring & aSinkName);
 
 private:
-  int mTotalMsgsCount = 0;
+  // 64-bit: a long-running process easily logs more than 2^31 characters in total
+  static constexpr int64_t kNoValue = INT64_MAX;
 
-  int mTotalMsgsLength = 0;
-  int mAvgMsgLength    = 0;
+  int64_t mTotalMsgsCount = 0;
 
-  int mMinMsgLength = INT_MAX;
-  int mMaxMsgLength = 0;
+  int64_t mTotalMsgsLength = 0;
+  int64_t mAvgMsgLength    = 0;
 
-  int mMinHeaderLength = INT_MAX;
-  int mMaxHeaderLength = 0;
+  int64_t mMinMsgLength = kNoValue;
+  int64_t mMaxMsgLength = 0;
 
-  int mMinSourceFileLength = INT_MAX;
-  int mMaxSourceFileLength = 0;
+  // signed: a message is longer than its full form when the format does not contain {Msg}
+  int64_t mMinHeaderLength = kNoValue;
+  int64_t mMaxHeaderLength = 0;
 
-  int mMinFcnNameLength = INT_MAX;
-  int mMaxFcnNameLength = 0;
+  int64_t mMinSourceFileLength = kNoValue;
+  int64_t mMaxSourceFileLength = 0;
+
+  int64_t mMinFcnNameLength = kNoValue;
+  int64_t mMaxFcnNameLength = 0;
 
   // size_t mMinTimeBetween2Msgs = 0;
   // size_t mMaxTimeBetween2Msgs = 0;
 
-  using MsgTypeAndCount = std::pair<MessageType, int>;
+  using MsgTypeAndCount = std::pair<MessageType, int64_t>;
 
   std::array<MsgTypeAndCount, 4> mMsgsCountByType = { { { MessageType::Trace, 0 },
                                                         { MessageType::Info, 0 },

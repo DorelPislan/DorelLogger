@@ -194,8 +194,8 @@ Format::Token Format::ExtractToken(std::wstring::const_iterator & aIt,
     return Token();
   auto verbatimSuffix = ExtractVerbatimSuffix(aIt, aEnd);
 
-  // force valid tokens
-  if (*aIt != FormatTraits::kFormatEnd)
+  // force valid tokens; the suffix may have consumed the rest of the format
+  if ((aIt == aEnd) || (*aIt != FormatTraits::kFormatEnd))
     return Token();
 
   aIt++;  // ending } is there and it must be consumed
@@ -231,7 +231,10 @@ FormatTraits::AlignmentType Format::ExtractAlignment(std::wstring::const_iterato
 
 int Format::ExtractNumber(std::wstring::const_iterator & aIt, std::wstring::const_iterator & aEnd)
 {
-  int width = 0;
+  const auto numberStart = aIt;
+
+  int  number  = 0;
+  bool clamped = false;
   for (; aIt != aEnd; aIt++)
   {
     auto dg = *aIt;
@@ -242,10 +245,24 @@ int Format::ExtractNumber(std::wstring::const_iterator & aIt, std::wstring::cons
       break;
     }
 
-    width *= 10;
-    width += dg - '0';
+    // saturate instead of overflowing; the digits are still consumed
+    if (!clamped)
+    {
+      number = number * 10 + (dg - '0');
+      if (number > FormatTraits::kMaxNumberValue)
+      {
+        number  = FormatTraits::kMaxNumberValue;
+        clamped = true;
+      }
+    }
   }
-  return width;
+
+  if (clamped)
+  {
+    ReportError(static_cast<size_t>(numberStart - mFormat.cbegin()),
+                std::format(L"Number too large: limited to {}", FormatTraits::kMaxNumberValue));
+  }
+  return number;
 }
 
 FormatTraits::VariableId Format::ExtractVarId(std::wstring::const_iterator & aIt,
@@ -306,16 +323,16 @@ std::wstring_view Format::ExtractVerbatimSuffix(std::wstring::const_iterator & a
 
   aIt++;
 
-  const wchar_t * start = &(*aIt);
-  int             count = 1;
-  aIt++;
-
+  // the suffix is everything up to the closing '}' (or the end of the format, which makes
+  //   the token invalid); it may be empty
+  const auto start = aIt;
   while ((aIt != aEnd) && (*aIt != FormatTraits::kFormatEnd))
-  {
-    count++;
     aIt++;
-  }
-  return std::wstring_view(start, count);
+
+  // build the view from offsets: never dereference aIt, which may be aEnd
+  const size_t offset = static_cast<size_t>(start - mFormat.cbegin());
+  const size_t count  = static_cast<size_t>(aIt - start);
+  return std::wstring_view(mFormat.data() + offset, count);
 }
 
 };  // namespace DorelLogger

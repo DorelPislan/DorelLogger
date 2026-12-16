@@ -29,7 +29,13 @@ struct std::formatter<ATL::CAtlStringA, wchar_t>
   template <typename FormatContext>
   auto format(const ATL::CAtlStringA & aStr, FormatContext & aFormatContext) const
   {
-    return std::ranges::copy_n(aStr.GetString(), aStr.GetLength(), aFormatContext.out()).out;
+    // one wchar_t per byte; through unsigned char so bytes >= 0x80 are not sign-extended
+    auto         out = aFormatContext.out();
+    const char * str = aStr.GetString();
+    for (int i = 0, len = aStr.GetLength(); i < len; ++i)
+      *out++ = static_cast<wchar_t>(static_cast<unsigned char>(str[i]));
+
+    return out;
   }
 };
 #endif  // ENABLE_ATL_CSTRINGW_FORMATTER
@@ -48,13 +54,13 @@ struct std::formatter<ATL::CComBSTR, wchar_t>
   template <typename FormatContext>
   auto format(const ATL::CComBSTR & aStr, FormatContext & aFormatContext) const
   {
-    auto out = aFormatContext.out();
-
-    const wchar_t * rawPtr = aStr;
-
-    out = std::format_to(out, L"{}", rawPtr);
-
-    return out;
+    // An empty CComBSTR holds a NULL BSTR (which COM treats as ""): formatting it as a
+    //   'const wchar_t *' would dereference NULL. Use the BSTR length instead, which is 0 for NULL
+    //   and also keeps any embedded L'\0'.
+    const BSTR str = aStr.m_str;
+    return std::ranges::copy_n(str, static_cast<std::ptrdiff_t>(::SysStringLen(str)),
+                               aFormatContext.out())
+      .out;
   }
 };
 #endif  // ENABLE_ATL_CCOMBSTR_FORMATTER
