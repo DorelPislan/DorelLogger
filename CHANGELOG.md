@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Format parser: a format ending inside a variable reference (e.g. `{Msg:`) read past the end
+  of the format string. Such formats are now rejected.
+- Format numbers (width, trim, keep) could overflow `int`; they are now limited to 9999
+  (larger values are clamped and reported as format errors).
+- `StdFileSink`: one character the stream could not encode stopped all later logging.
+  Files opened by the sink are now written in UTF-8, and the sink recovers after a failed write.
+- Narrow strings (`std::string`, `char *`, `CStringA`, source file paths) were sign-extended when
+  widened, producing invalid `wchar_t` values for bytes >= 0x80.
+- `CComBSTR` formatter dereferenced NULL for an empty `CComBSTR`.
+- Log injection: control characters in variable values (CR/LF, other controls, Unicode line
+  separators and bidirectional controls) are now escaped by default, so logged data cannot forge
+  log lines. Use `SetEscapeControlChars(false)` on a sink to write values unchanged.
+- `Format` objects can now be copied and moved safely (the copy no longer refers to the source's
+  string).
+
+### Changed
+- `StdFileSink` writes UTF-8 (no BOM) to files it opens itself.
+- Sink statistics use 64-bit counters.
+
 ## [2.0.0] - 2026-12-14
 
 First versioned release. It captures the state of the library after its development

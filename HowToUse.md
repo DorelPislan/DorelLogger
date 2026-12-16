@@ -76,6 +76,22 @@ fileSink->OpenFile(L"app.log", false);
 logger.AddSink(std::move(fileSink));
 ```
 
+Files opened by `StdFileSink::OpenFile()` / `OpenFileAtFirstUse()` are written in UTF-8.
+
+### Control characters are escaped
+
+So that logged data (user names, request fields, ...) cannot forge extra log lines or hide text,
+sinks escape control characters in the values of the format variables (`{Msg}`, `{CustVar}`,
+`{ThreadName}`, ...): CR and LF become `\r` and `\n`, other control characters become `\xHH`, and
+Unicode line separators and bidirectional controls become `\uHHHH`. Tabs are kept; the text of the
+format itself and the session prolog/epilog/statistics are written as they are.
+
+To write a sink's messages unchanged (for example multi-line messages to a trusted destination):
+
+```cpp
+fileSink->SetEscapeControlChars(false);
+```
+
 ## Message Format Variables
 
 Use these variables inside `{}` in format strings:
