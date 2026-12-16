@@ -270,6 +270,79 @@ int TestWinApiFileSink()
 
   return 0;
 }
+
+namespace
+{
+// Logs aMessages through a WinApiFileSink using aEncoding into a truncated file and returns the
+//   file's bytes.
+std::string WriteWinApiFileSinkAndReadBack(const wchar_t *                        aFileName,
+                                           WinApiFileSink::FileEncoding           aEncoding,
+                                           std::initializer_list<const wchar_t *> aMessages)
+{
+  {
+    Logger log;
+    auto   sink = std::make_unique<WinApiFileSink>();
+
+    sink->SetMessageFormat(L"{Msg}");
+    sink->CollectStatistics(false);  // statistics would be appended to the file at the end
+
+    // calls are kept out of assert() so they still run in Release builds
+    const bool encodingSet = sink->SetEncoding(aEncoding);
+    const bool fileOpened  = sink->OpenFile(aFileName, false, true);
+    assert(encodingSet && fileOpened);
+    assert(sink->GetEncoding() == aEncoding);
+
+    // the BOM was already written for the current encoding
+    const bool changedAfterOpen = sink->SetEncoding(WinApiFileSink::FileEncoding::Utf8);
+    assert(!changedAfterOpen);
+    assert(sink->GetEncoding() == aEncoding);
+    (void)encodingSet, (void)fileOpened, (void)changedAfterOpen;
+
+    log.AddSink(std::move(sink));
+    log.SetMinLogLevel(MessageType::All);
+
+    for (const auto * msg : aMessages)
+      log.LogMessage(MessageType::Info, DL_SRC_POS, msg);
+  }
+
+  std::ifstream file(aFileName, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+}  // namespace
+
+void TestWinApiFileSinkEncodings()
+{
+  using Encoding = WinApiFileSink::FileEncoding;
+
+  // S with comma below, check mark, emoji (a surrogate pair in UTF-16)
+  const wchar_t * kText = L"\x0218" L"tefan \x2713 \U0001F600";
+  // an unpaired high surrogate: not valid UTF-16, must become U+FFFD in UTF-8
+  const wchar_t * kBadText = L"bad\xD800!";
+
+  std::string eol;
+  for (wchar_t ch : Os::GetEol())
+    eol += static_cast<char>(ch);
+
+  const std::string kUtf8Lines = "\xC8\x98tefan \xE2\x9C\x93 \xF0\x9F\x98\x80" + eol +  //
+                                 "bad\xEF\xBF\xBD!" + eol;
+
+  assert(WriteWinApiFileSinkAndReadBack(L"WinApiFileSinkUtf8.log", Encoding::Utf8,
+                                        { kText, kBadText }) == kUtf8Lines);
+
+  assert(WriteWinApiFileSinkAndReadBack(L"WinApiFileSinkUtf8Bom.log", Encoding::Utf8Bom,
+                                        { kText, kBadText }) == "\xEF\xBB\xBF" + kUtf8Lines);
+
+  // default encoding is unchanged: UTF-16LE with BOM, text written as is
+  std::wstring utf16Text = std::wstring(kText) + std::wstring(Os::GetEol());
+
+  std::string expectedUtf16 = "\xFF\xFE";
+  expectedUtf16.append(reinterpret_cast<const char *>(utf16Text.data()),
+                       utf16Text.size() * sizeof(wchar_t));
+
+  assert(WinApiFileSink().GetEncoding() == Encoding::Utf16Le);
+  assert(WriteWinApiFileSinkAndReadBack(L"WinApiFileSinkUtf16.log", Encoding::Utf16Le, { kText }) ==
+         expectedUtf16);
+}
 #endif  // _WIN32
 
 int TestMessageBuilder()
@@ -956,6 +1029,7 @@ int main()
   TestWinRtFileSink();
   TestWinRtFileSinkCustomOpener();
   TestWinApiFileSink();
+  TestWinApiFileSinkEncodings();
   TestValueWrapperClass();
 #endif  // _WIN32
   // TestResolver();
