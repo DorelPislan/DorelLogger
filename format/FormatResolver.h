@@ -49,7 +49,8 @@ public:
   const Format * GetFormat() const;
 
   // When aEscapeControlChars is true, control characters in the values of the variables are
-  //   replaced by escape sequences (see EscapeControlChars()); the text of the format is kept as is.
+  //   replaced by escape sequences (see EscapeControlChars()); the text of the format is kept as
+  //   is.
   std::wstring Resolve(const Format & aFormat, bool aEscapeControlChars = false);
 
   // Replaces the characters that could forge or hide log lines with visible escape sequences:

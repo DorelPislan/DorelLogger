@@ -170,8 +170,8 @@ int WinApiFileSink::LogMessage(FormatResolver & aResolver)
 
   mUtf8Buffer.resize(static_cast<size_t>(utf8Length));
 
-  if (::WideCharToMultiByte(CP_UTF8, 0, fullMsg.data(), wideLength, mUtf8Buffer.data(),
-                            utf8Length, nullptr, nullptr) != utf8Length)
+  if (::WideCharToMultiByte(CP_UTF8, 0, fullMsg.data(), wideLength, mUtf8Buffer.data(), utf8Length,
+                            nullptr, nullptr) != utf8Length)
     return -1;
 
   DWORD bytesWritten = 0;

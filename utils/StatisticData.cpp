@@ -34,8 +34,8 @@ void StatisticData::AnalyzeMessage(const FormatResolver & aResolver, const std::
   if (srcFuncName)
   {
     auto crtFuncNameLength = static_cast<int64_t>(std::strlen(srcFuncName));
-    mMinFcnNameLength     = std::min(mMinFcnNameLength, crtFuncNameLength);
-    mMaxFcnNameLength     = std::max(mMaxFcnNameLength, crtFuncNameLength);
+    mMinFcnNameLength      = std::min(mMinFcnNameLength, crtFuncNameLength);
+    mMaxFcnNameLength      = std::max(mMaxFcnNameLength, crtFuncNameLength);
   }
 
   auto it =

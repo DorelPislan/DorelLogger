@@ -106,12 +106,12 @@ protected:
   }
 
   result do_in(state_type &,
-               const char *       aFrom,
+               const char * aFrom,
                const char *,
-               const char *&      aFromNext,
-               wchar_t *          aTo,
+               const char *& aFromNext,
+               wchar_t *     aTo,
                wchar_t *,
-               wchar_t *&         aToNext) const override
+               wchar_t *& aToNext) const override
   {
     // the sink only writes
     aFromNext = aFrom;
@@ -257,12 +257,12 @@ protected:
   }
 
   result do_in(state_type &,
-               const char *       aFrom,
+               const char * aFrom,
                const char *,
-               const char *&      aFromNext,
-               wchar_t *          aTo,
+               const char *& aFromNext,
+               wchar_t *     aTo,
                wchar_t *,
-               wchar_t *&         aToNext) const override
+               wchar_t *& aToNext) const override
   {
     // the sink only writes
     aFromNext = aFrom;

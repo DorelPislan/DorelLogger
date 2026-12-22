@@ -74,7 +74,8 @@ std::wstring SinkBase::ComputeFullMessage(FormatResolver & aResolver)
 
   // by reference: no copy of the format per message
   const Format * formatFromResolver = aResolver.GetFormat();
-  const Format & formatToUse = formatFromResolver ? *formatFromResolver : SinkBase::GetMessageFormat();
+  const Format & formatToUse =
+    formatFromResolver ? *formatFromResolver : SinkBase::GetMessageFormat();
 
   std::wstring fullMsg = aResolver.Resolve(formatToUse, mEscapeControlChars && !isSystemMsg);
 
